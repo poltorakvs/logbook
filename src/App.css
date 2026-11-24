@@ -130,3 +130,74 @@ h2 { font-size: 1rem; letter-spacing: -.015em; }
   .content { padding: 26px 24px 36px; }
   .day { min-height: 84px; padding: 4px; }
 }
+
+.category-toolbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.category-toolbar label { color: var(--muted); font-size: .8rem; font-weight: 650; }
+.category-toolbar select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+.calendar[data-style="2"] .day {
+  background: #09090b;
+  padding: 2px;
+  min-height: 0;
+  aspect-ratio: 1 / 1.24;
+  justify-content: center;
+  container-type: inline-size;
+}
+.calendar[data-style="2"] .day:hover { background: #19191c; }
+.calendar[data-style="2"] .day[aria-pressed="true"] { background: #17171a; }
+.calendar[data-style="2"] .day[aria-current="date"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.calendar[data-style="2"] .day-number {
+  width: 88%;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1;
+  flex: none;
+  border: 1px solid #343439;
+  background: transparent;
+  color: inherit;
+  font-size: clamp(.95rem, 42cqi, 2.3rem);
+  line-height: 1;
+}
+.calendar[data-style="2"] .day-number[data-colored="true"] {
+  border-color: transparent;
+  color: #111114;
+}
+.day-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 1.4em;
+  min-width: 0;
+  border-radius: 2px;
+  padding-inline: 2px;
+  background: #25252a;
+  color: var(--accent);
+  font-size: clamp(.55rem, 17cqi, .7rem);
+  white-space: nowrap;
+}
+.day-banner-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.calendar[data-style="2"] .day:not(:has(.day-banner))::after {
+  content: '';
+  height: 1.4em;
+  font-size: clamp(.55rem, 17cqi, .7rem);
+}
+@media (max-width: 380px) {
+  .content { padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right)); }
+  .page-header, .category-toolbar, .agenda { margin-inline: 4px; }
+  .navigation a { font-size: .6rem; }
+}

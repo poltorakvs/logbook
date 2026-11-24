@@ -1,6 +1,7 @@
 ﻿import { useState } from 'react'
 import { addMonths, format, isSameDay, isSameMonth, startOfMonth } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { categories, dateCircleBackground, matchesCategory } from './categories'
 import { monthDays } from './monthDays'
 import { sampleEntries } from './sampleEntries'
 
@@ -11,9 +12,12 @@ export function Calendar() {
   const [month, setMonth] = useState(() => startOfMonth(today))
   const [selected, setSelected] = useState(today)
   const [entries] = useState(() => sampleEntries(today))
+  const [categoryId, setCategoryId] = useState('')
+  const category = categories.find(({ id }) => id === categoryId)
+  const visibleEntries = entries.filter((entry) => matchesCategory(entry.category, category))
   const entriesFor = (day: Date) => {
     const key = format(day, 'yyyy-MM-dd')
-    return entries.filter((entry) => entry.date === key)
+    return visibleEntries.filter((entry) => entry.date === key)
   }
   const selectedEntries = entriesFor(selected)
 
@@ -34,7 +38,17 @@ export function Calendar() {
         <button className="today-button" onClick={() => selectDate(today)}>Today</button>
       </header>
 
-      <section className="calendar" aria-labelledby="month">
+      <div className="category-toolbar">
+        <label htmlFor="category-filter">Category</label>
+        <select id="category-filter" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
+          <option value="">All Categories</option>
+          {categories.map(({ id, path }) => (
+            <option key={id} value={id}>{path.join(' / ')}</option>
+          ))}
+        </select>
+      </div>
+
+      <section className="calendar" data-style={category ? '2' : '1'} aria-labelledby="month">
         <div className="calendar-header">
           <h2 id="month" aria-live="polite">{format(month, 'MMMM yyyy')}</h2>
           <div className="month-controls flex gap-1.5">
@@ -50,6 +64,8 @@ export function Calendar() {
             const activities = entriesFor(day)
             const isToday = isSameDay(day, today)
             const isSelected = isSameDay(day, selected)
+            const circle = category && dateCircleBackground(activities.map((entry) => entry.category.color))
+            const firstActivity = activities[0]
             return (
               <button
                 className="day"
@@ -60,11 +76,24 @@ export function Calendar() {
                 aria-label={format(day, 'EEEE, MMMM d, yyyy') + ', ' + activities.length + ' activities'}
                 onClick={() => selectDate(day)}
               >
-                <span className="day-number">{format(day, 'd')}</span>
-                {activities.slice(0, 2).map(({ id, title, category }) => (
-                  <span key={id} className="chip" title={title} style={{ color: category.color }}>{title}</span>
-                ))}
-                {activities.length > 2 && <span className="overflow">+{activities.length - 2} more</span>}
+                <span className="day-number" data-colored={Boolean(circle)} style={{ background: circle || undefined }}>
+                  {format(day, 'd')}
+                </span>
+                {category ? (
+                  firstActivity && (
+                    <span className="day-banner">
+                      <span className="day-banner-title">{firstActivity.title}</span>
+                      {activities.length > 1 && <span>+{activities.length - 1}</span>}
+                    </span>
+                  )
+                ) : (
+                  <>
+                    {activities.slice(0, 2).map(({ id, title, category }) => (
+                      <span key={id} className="chip" title={title} style={{ color: category.color }}>{title}</span>
+                    ))}
+                    {activities.length > 2 && <span className="overflow">+{activities.length - 2} more</span>}
+                  </>
+                )}
               </button>
             )
           })}
@@ -81,7 +110,7 @@ export function Calendar() {
           <details key={id} className="activity">
             <summary>
               <span className="category-mark" style={{ backgroundColor: category.color }} />
-              <span className="activity-name"><strong>{title}</strong><small>{category.name}</small></span>
+              <span className="activity-name"><strong>{title}</strong><small>{category.path.join(' / ')}</small></span>
               <span className="duration">{duration}</span>
               <ChevronRight className="activity-chevron" size={16} aria-hidden="true" />
             </summary>
