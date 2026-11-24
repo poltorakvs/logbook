@@ -1,7 +1,8 @@
 ﻿import { useEffect, useState } from 'react'
 import { addMonths, format, parseISO, isSameDay, isSameMonth, startOfMonth } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { dateCircleBackground, matchesCategory } from './categories'
+import { dateCircleBackground, matchesCategories } from './categories'
+import { CategoryFilter } from './CategoryFilter'
 import { useCategories } from './useCategories'
 import { monthDays } from './monthDays'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -36,20 +37,17 @@ export function Calendar() {
       return { error: true }
     }
   }, [storage, retry])
-  const [categoryId, setCategoryId] = useState('')
-  const category = categories.find(({ id }) => id === categoryId)
+  const [categoryIds, setCategoryIds] = useState<string[]>([])
+  const filtered = categoryIds.length > 0
+  const categoryById = new Map(categories.map((item) => [item.id, item]))
   const visibleEntries = (stored?.entries ?? []).flatMap((entry) => {
-    const entryCategory = categories.find(({ id }) => id === entry.categoryId)
-    if (!entryCategory && category) return []
-    if (entryCategory && !matchesCategory(entryCategory, category)) return []
-    return [{ ...entry, category: entryCategory }]
+    const entryCategory = categoryById.get(entry.categoryId)
+    return matchesCategories(entryCategory, categoryIds) ? [{ ...entry, category: entryCategory }] : []
   })
 
   async function saveEntry(draft: EntryDraft, id?: string, time?: string) {
     const entry = await entryRepository.save(draft, id, time)
-    if (category && !categories.some((item) => item.id === entry.categoryId && matchesCategory(item, category))) {
-      setCategoryId('')
-    }
+    if (!matchesCategories(categoryById.get(entry.categoryId), categoryIds)) setCategoryIds([])
     selectDate(parseISO(entry.date))
   }
   const entriesFor = (day: Date) => {
@@ -75,17 +73,9 @@ export function Calendar() {
         <button className="today-button" onClick={() => selectDate(today)}>Today</button>
       </header>
 
-      <div className="category-toolbar">
-        <label htmlFor="category-filter">Category</label>
-        <select id="category-filter" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
-          <option value="">All Categories</option>
-          {categories.map(({ id, path }) => (
-            <option key={id} value={id}>{path.join(' / ')}</option>
-          ))}
-        </select>
-      </div>
+      <CategoryFilter categories={categories} selected={categoryIds} onChange={setCategoryIds} />
 
-      <section className="calendar" data-style={category ? '2' : '1'} aria-labelledby="month">
+      <section className="calendar" data-style={filtered ? '2' : '1'} aria-labelledby="month">
         <div className="calendar-header">
           <h2 id="month" aria-live="polite">{format(month, 'MMMM yyyy')}</h2>
           <div className="month-controls flex gap-1.5">
@@ -101,7 +91,7 @@ export function Calendar() {
             const activities = entriesFor(day)
             const isToday = isSameDay(day, today)
             const isSelected = isSameDay(day, selected)
-            const circle = category && dateCircleBackground(activities.map((entry) => entry.category?.color ?? '#a3a3ad'))
+            const circle = filtered && dateCircleBackground(activities.map((entry) => entry.category?.color ?? '#a3a3ad'))
             const firstActivity = activities[0]
             return (
               <button
@@ -116,7 +106,7 @@ export function Calendar() {
                 <span className="day-number" data-colored={Boolean(circle)} style={{ background: circle || undefined }}>
                   {format(day, 'd')}
                 </span>
-                {category ? (
+                {filtered ? (
                   firstActivity && (
                     <span className="day-banner">
                       <span className="day-banner-title">{firstActivity.title}</span>
@@ -181,7 +171,7 @@ export function Calendar() {
         <EntryEditor
           entry={editor === 'new' ? undefined : editor}
           date={format(selected, 'yyyy-MM-dd')}
-          categoryId={categoryId}
+          categoryId={categoryIds.length === 1 ? categoryIds[0] : ''}
           onClose={() => setEditor(null)}
           editTime
           onSave={saveEntry}

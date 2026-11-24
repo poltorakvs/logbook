@@ -70,8 +70,8 @@ export function categoryOptions(records: Category[]) {
   return branch(null)
 }
 
-export function matchesCategory(category: CategoryOption, filter?: CategoryOption) {
-  return !filter || category.lineage.includes(filter.id)
+export function matchesCategories(category: CategoryOption | undefined, selectedIds: string[]) {
+  return selectedIds.length === 0 || selectedIds.some((id) => category?.lineage.includes(id))
 }
 export function dateCircleBackground(colors: string[]) {
   const distinct = [...new Set(colors)]
