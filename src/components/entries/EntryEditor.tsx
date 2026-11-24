@@ -1,18 +1,20 @@
 ﻿import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { format } from 'date-fns'
 import { durationFieldId, type Entry, type EntryDraft } from '../../core/entries'
 import { categories } from '../calendar/categories'
 
 interface Props {
   entry?: Entry
+  editTime?: boolean
   date: string
   categoryId: string
   onClose: () => void
-  onSave: (draft: EntryDraft, id?: string) => Promise<void>
+  onSave: (draft: EntryDraft, id?: string, observationTime?: string) => Promise<void>
   onDuplicate: (id: string) => Promise<void>
   onDelete: (id: string) => Promise<void>
 }
 
-export function EntryEditor({ entry, date, categoryId, onClose, onSave, onDuplicate, onDelete }: Props) {
+export function EntryEditor({ entry, editTime, date, categoryId, onClose, onSave, onDuplicate, onDelete }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const busy = useRef(false)
   const [saving, setSaving] = useState(false)
@@ -41,6 +43,10 @@ export function EntryEditor({ entry, date, categoryId, onClose, onSave, onDuplic
     }
   }
 
+  const numericFields = Object.entries(entry?.values ?? {}).filter(([id, value]) =>
+    id !== durationFieldId && typeof value === 'number')
+  const originalTime = entry ? format(entry.timestamp, 'HH:mm:ss') : ''
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
@@ -49,15 +55,24 @@ export function EntryEditor({ entry, date, categoryId, onClose, onSave, onDuplic
     if (duration === '') delete values[durationFieldId]
     else values[durationFieldId] = Number(duration)
 
+    numericFields.forEach(([id], index) => {
+      const value = String(fields.get('value-' + index))
+      if (value === '') delete values[id]
+      else values[id] = Number(value)
+    })
+    const time = fields.get('time')
+    const observationTime = typeof time === 'string' && time && time !== originalTime && time + ':00' !== originalTime
+      ? time : undefined
     void run(() => onSave({
       categoryId: String(fields.get('category')),
       date: String(fields.get('date')),
       title: String(fields.get('title')),
       notes: String(fields.get('notes')),
       values,
+      units: entry?.units,
       startedAt: entry?.startedAt,
       endedAt: entry?.endedAt,
-    }, entry?.id))
+    }, entry?.id, observationTime))
   }
 
   return (
@@ -85,6 +100,12 @@ export function EntryEditor({ entry, date, categoryId, onClose, onSave, onDuplic
             <input name="duration" type="number" inputMode="numeric" min="0" step="1"
               defaultValue={String(entry?.values[durationFieldId] ?? '')} />
           </label>
+          {editTime && <label>Local time<input name="time" type="time" step="1" defaultValue={originalTime} /></label>}
+          {numericFields.map(([id, value], index) => (
+            <label key={id}>{id}{entry?.units?.[id] ? ' (' + entry.units[id] + ')' : ''}
+              <input name={'value-' + index} type="number" step="any" defaultValue={String(value)} />
+            </label>
+          ))}
           <label>Notes<textarea name="notes" rows={4} defaultValue={entry?.notes} /></label>
         </fieldset>
         {error && <p role="alert">{error}</p>}

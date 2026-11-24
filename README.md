@@ -73,3 +73,21 @@ export default defineConfig([
 ])
 
 ```
+
+## Quick Log
+
+Open **Quick Log**, choose **Add shortcut**, and select a category and a field ID.
+Choose comma-separated increments (for example, `1, 5`), an optional unit, and a card name.
+Tap **Done** after setup. Each increment saves an independent observation with its
+local date and exact timestamp. Use **Undo** to remove the most recent eligible
+tap, or edit a value, note, date, or time from **Recent activity**.
+
+Shortcuts are saved locally in IndexedDB. Multiple cards can share a category
+and field ID. Use matching units on cards that track the same quantity. Cards
+can be grouped and reordered within a group. Removing a shortcut preserves its
+observations.
+
+The first slice provides counter actions through the code-defined registry and
+uses the existing category list. Timer controls, active-session observations,
+other tracker types, and composite forms are pending. Run `npm test` to verify
+migration, persistence, counter bursts, and undo.

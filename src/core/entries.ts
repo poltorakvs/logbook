@@ -8,6 +8,7 @@ export interface EntryDraft {
   title: string
   notes: string
   values: Record<string, FieldValue>
+  units?: Record<string, string>
   startedAt?: number
   endedAt?: number
 }
@@ -29,7 +30,7 @@ export function newEntryId() {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
 }
 
-export function saveEntryDraft(draft: EntryDraft, existing?: Entry, now = new Date()): Entry {
+export function saveEntryDraft(draft: EntryDraft, existing?: Entry, now = new Date(), observationTime?: string): Entry {
   const date = parseISO(draft.date)
   const title = draft.title.trim()
   if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date) || !isValid(date)) {
@@ -42,6 +43,14 @@ export function saveEntryDraft(draft: EntryDraft, existing?: Entry, now = new Da
     // Use local noon for a backdated log with no user-supplied time.
     date.setHours(12)
     timestamp = date.getTime()
+  }
+
+  if (observationTime !== undefined) {
+    const observed = parseISO(draft.date + 'T' + observationTime)
+    if (!isValid(observed) || format(observed, 'yyyy-MM-dd') !== draft.date) {
+      throw new Error('Choose a valid local time.')
+    }
+    timestamp = observed.getTime()
   }
 
   return {

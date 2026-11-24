@@ -241,3 +241,42 @@ h2 { font-size: 1rem; letter-spacing: -.015em; }
 .activity-actions { padding: 0 18px 10px; }
 .activity-name, .entry-notes { overflow-wrap: anywhere; }
 .entry-notes { white-space: pre-wrap; }
+
+.quick-log { display: grid; align-content: start; gap: 12px; }
+.quick-log > .page-header { margin-bottom: 0; }
+.quick-log > .today-button { justify-self: start; }
+.quick-feedback:not(:empty), .quick-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.quick-feedback { font-size: .85rem; }
+.shortcut-group, .shortcut-grid { display: grid; gap: 8px; min-width: 0; }
+.shortcut-card, .shortcut-form { padding: 10px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; }
+.shortcut-card { display: grid; align-content: start; gap: 5px; overflow-wrap: anywhere; }
+.shortcut-card[data-compact="true"] { padding: 7px; gap: 3px; }
+.shortcut-card h3 { margin: 0; font-weight: 700; }
+.shortcut-card small, .quick-recent-row small { color: var(--muted); display: block; }
+.shortcut-form, .shortcut-form fieldset, .shortcut-form label { display: grid; gap: 6px; min-width: 0; }
+.shortcut-form label { font-size: .83rem; }
+.shortcut-form input, .shortcut-form select {
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px;
+  background: #101012;
+  font-size: 1rem;
+}
+.shortcut-form .shortcut-check { display: flex; align-items: center; }
+.shortcut-check input { width: 22px; }
+.quick-recent-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.quick-recent-row > div { min-width: 0; }
+@media (min-width: 650px) {
+  .shortcut-grid, .shortcut-form fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
