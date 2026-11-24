@@ -2,16 +2,18 @@
 import { Calendar } from './components/calendar/Calendar'
 import { Navigation } from './components/navigation/Navigation'
 import { currentSection } from './components/navigation/sections'
-import { CategorySettings } from './components/calendar/CategorySettings'
+import { Settings } from './components/settings/Settings'
 import { QuickLog } from './components/quick-log/QuickLog'
 import './App.css'
 
 export default function App() {
-  const [section, setSection] = useState(currentSection)
+  const [hash, setHash] = useState(() => window.location.hash)
+  const [sectionHash, settingsPage] = hash.split('/')
+  const section = currentSection(settingsPage !== undefined && sectionHash !== '#settings' ? '' : sectionHash)
 
   useEffect(() => {
     function onHashChange() {
-      setSection(currentSection())
+      setHash(window.location.hash)
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
@@ -22,7 +24,7 @@ export default function App() {
       <Navigation active={section.id} />
       <div hidden={section.id !== 'calendar'}><Calendar /></div>
       {section.id === 'quick-log' && <QuickLog />}
-      {section.id === 'settings' && <CategorySettings />}
+      {section.id === 'settings' && <Settings page={settingsPage} />}
       {section.id !== 'calendar' && section.id !== 'quick-log' && section.id !== 'settings' && (
         <main className="content">
           <header className="page-header">

@@ -5,7 +5,6 @@ import type { Entry } from '../../core/entries'
 import { quickActions, type ActionInput, type Shortcut } from '../../core/quickActions'
 import { entryRepository } from '../../storage/repository'
 import { useCategories } from '../calendar/useCategories'
-import { EntryEditor } from '../entries/EntryEditor'
 import { ActionControls } from './ActionControls'
 import { ShortcutForm } from './ShortcutForm'
 
@@ -13,7 +12,6 @@ export function QuickLog() {
   const categories = useCategories() ?? []
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<Shortcut | 'new' | null>(null)
-  const [entryEditor, setEntryEditor] = useState<Entry | null>(null)
   const [undo, setUndo] = useState<Entry[]>([])
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -65,7 +63,6 @@ export function QuickLog() {
   const shortcuts = data?.shortcuts ?? []
   const entries = data?.entries ?? []
   const today = format(now, 'yyyy-MM-dd')
-  const recent = [...entries].sort((a, b) => b.timestamp - a.timestamp).slice(0, 8)
   const latestUndo = undo.at(-1)
 
   return (
@@ -132,32 +129,6 @@ export function QuickLog() {
           </div>
         </section>
       ))}
-      <section className="quick-recent" aria-labelledby="recent-title">
-        <h2 id="recent-title">Recent activity</h2>
-        {data && recent.length === 0 && <p className="empty">No observations yet.</p>}
-        {recent.map((entry) => {
-          const category = categories.find(({ id }) => id === entry.categoryId)
-          return <article key={entry.id} className="quick-recent-row">
-            <div>
-              <strong>{entry.title}</strong>
-              <small>{category?.path.join(' / ')} · {format(entry.timestamp, 'MMM d, HH:mm:ss')}</small>
-              {Object.entries(entry.values).map(([id, value]) => {
-                const unit = entry.units?.[id] ?? (id === 'duration-minutes' ? 'min' : '')
-                return <small key={id}>{id}: {String(value)} {unit}</small>
-              })}
-              {entry.notes && <p className="entry-notes">{entry.notes}</p>}
-            </div>
-            <button className="today-button" onClick={() => setEntryEditor(entry)}>Edit</button>
-          </article>
-        })}
-      </section>
-      {entryEditor && <EntryEditor
-        entry={entryEditor} editTime date={entryEditor.date} categoryId={entryEditor.categoryId}
-        onClose={() => setEntryEditor(null)}
-        onSave={async (draft, id, time) => { await entryRepository.save(draft, id, time) }}
-        onDuplicate={async (id) => { await entryRepository.duplicate(id) }}
-        onDelete={(id) => entryRepository.remove(id)}
-      />}
     </main>
   )
 }

@@ -8,6 +8,6 @@ export const sections = [
   { id: 'settings', label: 'Settings', icon: Settings },
 ] as const
 
-export function currentSection() {
-  return sections.find(({ id }) => window.location.hash === '#' + id) ?? sections[0]
+export function currentSection(hash: string) {
+  return sections.find(({ id }) => hash === '#' + id) ?? sections[0]
 }

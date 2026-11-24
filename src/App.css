@@ -291,3 +291,29 @@ h2 { font-size: 1rem; letter-spacing: -.015em; }
   background: #101012;
   font-size: 1rem;
 }
+
+.settings-menu { display: grid; }
+.settings-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding-inline: 10px;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+}
+a.settings-row:hover { background: var(--surface); }
+.settings-back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  gap: 4px;
+  font-size: .85rem;
+}
+
+.category-branch { margin: 0; padding: 0; list-style: none; }
+.category-branch .category-branch { padding-inline-start: 12px; border-inline-start: 1px solid var(--line); }
+.category-row-actions { display: flex; flex: none; gap: 6px; }
+.category-expand { display: grid; place-items: center; width: 44px; padding: 0; }
