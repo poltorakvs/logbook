@@ -1,0 +1,13 @@
+﻿import { BarChart3, CalendarDays, Plus, Settings, Timer } from 'lucide-react'
+
+export const sections = [
+  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+  { id: 'quick-log', label: 'Quick Log', icon: Plus },
+  { id: 'timer', label: 'Timer', icon: Timer },
+  { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+  { id: 'settings', label: 'Settings', icon: Settings },
+] as const
+
+export function currentSection() {
+  return sections.find(({ id }) => window.location.hash === '#' + id) ?? sections[0]
+}
