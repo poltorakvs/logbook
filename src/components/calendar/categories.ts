@@ -73,6 +73,22 @@ export function categoryOptions(records: Category[]) {
 export function matchesCategories(category: CategoryOption | undefined, selectedIds: string[]) {
   return selectedIds.length === 0 || selectedIds.some((id) => category?.lineage.includes(id))
 }
+
+export function toggleCategoryFilter(categories: CategoryOption[], selected: string[], category: CategoryOption) {
+  const { id, lineage } = category
+  const coveringIndex = lineage.findIndex((ancestorId) => selected.includes(ancestorId))
+  const subtree = new Set(categories.filter((item) => item.lineage.includes(id)).map((item) => item.id))
+  const remaining = selected.filter((selectedId) => !subtree.has(selectedId) && !lineage.includes(selectedId))
+  if (coveringIndex === -1) return [...remaining, id]
+
+  // Replace the covering parent with sibling branches along the path to the exclusion.
+  const siblings = categories.filter((item) => {
+    const pathIndex = item.lineage.length - 1
+    return pathIndex > coveringIndex && pathIndex < lineage.length &&
+      item.parentId === lineage[pathIndex - 1] && item.id !== lineage[pathIndex]
+  })
+  return [...new Set([...remaining, ...siblings.map((item) => item.id)])]
+}
 export function dateCircleBackground(colors: string[]) {
   const distinct = [...new Set(colors)]
   if (distinct.length < 2) return distinct[0]

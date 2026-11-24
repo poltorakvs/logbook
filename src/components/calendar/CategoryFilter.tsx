@@ -1,5 +1,5 @@
 ﻿import { ChevronDown } from 'lucide-react'
-import type { CategoryOption } from './categories'
+import { toggleCategoryFilter, type CategoryOption } from './categories'
 
 export function CategoryFilter({ categories, selected, onChange }: {
   categories: CategoryOption[]
@@ -20,13 +20,14 @@ export function CategoryFilter({ categories, selected, onChange }: {
       <fieldset>
         <legend className="sr-only">Filter calendar categories</legend>
         <div className="category-filter-options">
-          {categories.map(({ id, name, path, color }) => {
-            const checked = selected.includes(id)
+          {categories.map((category) => {
+            const { id, name, path, color, lineage } = category
+            const checked = lineage.some((ancestorId) => selected.includes(ancestorId))
             return (
               <label key={id}
                 style={{ paddingInlineStart: Math.min(path.length - 1, 4) * 12 + 8 }}>
-                <input type="checkbox" aria-label={path.join(' / ')} checked={checked} onChange={() =>
-                  onChange(checked ? selected.filter((item) => item !== id) : [...selected, id])} />
+                <input type="checkbox" aria-label={path.join(' / ')} checked={checked}
+                  onChange={() => onChange(toggleCategoryFilter(categories, selected, category))} />
                 <span className="category-mark" style={{ backgroundColor: color }} />
                 <span>{name}</span>
               </label>

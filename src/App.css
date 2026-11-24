@@ -150,6 +150,7 @@ h2 { font-size: 1rem; letter-spacing: -.015em; }
 .category-filter-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .category-toolbar fieldset { padding: 6px; border: 1px solid var(--line); border-radius: 8px; }
 .category-filter-options { max-height: 16rem; overflow-y: auto; }
+.category-filter-options input { accent-color: #60a5fa; }
 .category-filter-options label {
   display: grid;
   grid-template-columns: 18px 7px minmax(0, 1fr);
