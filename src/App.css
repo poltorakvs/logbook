@@ -68,7 +68,7 @@ h2 { font-size: 1rem; letter-spacing: -.015em; }
 .overflow { color: var(--muted); font-size: .59rem; padding-inline: 2px; }
 .agenda { margin-top: 19px; }
 .agenda-header { margin-bottom: 8px; }
-.agenda-header > span, .duration, .activity-name small { color: var(--muted); font-size: .75rem; }
+.agenda-count, .duration, .activity-name small { color: var(--muted); font-size: .75rem; }
 .empty { border-top: 1px solid var(--line); color: var(--muted); padding: 15px 0; font-size: .86rem; }
 .activity { border-top: 1px solid var(--line); }
 .activity summary {
@@ -201,3 +201,43 @@ h2 { font-size: 1rem; letter-spacing: -.015em; }
   .page-header, .category-toolbar, .agenda { margin-inline: 4px; }
   .navigation a { font-size: .6rem; }
 }
+
+.entry-editor {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(29rem, calc(100% - 24px));
+  max-height: min(90dvh, 40rem);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--surface);
+  color: inherit;
+}
+.entry-editor::backdrop { background: #000a; }
+.entry-editor form, .entry-editor fieldset { display: grid; gap: 10px; min-width: 0; }
+.entry-editor label { display: grid; gap: 4px; font-size: .83rem; }
+.entry-editor input, .entry-editor select, .entry-editor textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #101012;
+  font-size: 1rem;
+}
+.entry-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 6px; }
+.entry-actions button {
+  min-height: 44px;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: .82rem;
+}
+.entry-actions button[type="submit"] { background: var(--accent); color: #171719; font-weight: 700; }
+.entry-actions button:disabled, .today-button:disabled { opacity: .55; }
+.activity-actions { padding: 0 18px 10px; }
+.activity-name, .entry-notes { overflow-wrap: anywhere; }
+.entry-notes { white-space: pre-wrap; }

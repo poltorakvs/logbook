@@ -1,7 +1,7 @@
 ﻿# Logbook roadmap
 
 - [x] Stage 1 — Shell and calendar. Five navigable destinations with active state. Responsive dark shell. Month controls, Today, date selection, named sample entries, overflow count, expandable activity details, and a hierarchical category picker that switches the overview to a circle-and-banner calendar on filtering. Lint, type checking, and production build pass.
-- [ ] Stage 2 — Persistence and entries. Store typed entries in versioned IndexedDB behind a repository. Create, edit, delete, duplicate, and backdate entries. Changes survive reload.
+- [x] Stage 2 — Persistence and entries. Store typed entries in versioned IndexedDB behind a repository. Create from the selected date, edit, confirm deletion, duplicate, and backdate entries from the calendar. Repository tests cover reopening, live updates, stable IDs, and one-time sample seeding.
 - [ ] Stage 3 — Categories and calendar views. Create and reorder nested categories, customize fields and colors, and filter by multiple categories. Provide week and day views with notes and measurements.
 - [ ] Stage 4 — Quick logging. Pin and reorder shortcuts. Each counter action saves a timestamped entry and can be undone.
 - [ ] Stage 5 — Timer. Recover running and paused sessions after reload. A finished session creates a calendar entry with the correct duration.

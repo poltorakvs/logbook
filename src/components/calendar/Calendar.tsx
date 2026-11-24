@@ -1,9 +1,12 @@
-﻿import { useState } from 'react'
-import { addMonths, format, isSameDay, isSameMonth, startOfMonth } from 'date-fns'
+﻿import { useEffect, useState } from 'react'
+import { addMonths, format, parseISO, isSameDay, isSameMonth, startOfMonth } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { categories, dateCircleBackground, matchesCategory } from './categories'
 import { monthDays } from './monthDays'
-import { sampleEntries } from './sampleEntries'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { durationFieldId, formatDuration, type Entry, type EntryDraft } from '../../core/entries'
+import { entryRepository } from '../../storage/repository'
+import { EntryEditor } from '../entries/EntryEditor'
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -11,10 +14,42 @@ export function Calendar() {
   const [today] = useState(() => new Date())
   const [month, setMonth] = useState(() => startOfMonth(today))
   const [selected, setSelected] = useState(today)
-  const [entries] = useState(() => sampleEntries(today))
+  const [editor, setEditor] = useState<Entry | 'new' | null>(null)
+  const [retry, setRetry] = useState(0)
+  const [storage, setStorage] = useState<'loading' | 'ready' | 'error'>('loading')
+  useEffect(() => {
+    let active = true
+    void entryRepository.initialize().then(
+      () => { if (active) setStorage('ready') },
+      () => { if (active) setStorage('error') },
+    )
+    return () => { active = false }
+  }, [retry])
+
+  const stored = useLiveQuery(async () => {
+    if (storage !== 'ready') return
+    try {
+      return { entries: await entryRepository.list() }
+    } catch {
+      return { error: true }
+    }
+  }, [storage, retry])
   const [categoryId, setCategoryId] = useState('')
   const category = categories.find(({ id }) => id === categoryId)
-  const visibleEntries = entries.filter((entry) => matchesCategory(entry.category, category))
+  const visibleEntries = (stored?.entries ?? []).flatMap((entry) => {
+    const entryCategory = categories.find(({ id }) => id === entry.categoryId)
+    if (!entryCategory && category) return []
+    if (entryCategory && !matchesCategory(entryCategory, category)) return []
+    return [{ ...entry, category: entryCategory }]
+  })
+
+  async function saveEntry(draft: EntryDraft, id?: string) {
+    const entry = await entryRepository.save(draft, id)
+    if (category && !categories.some((item) => item.id === entry.categoryId && matchesCategory(item, category))) {
+      setCategoryId('')
+    }
+    selectDate(parseISO(entry.date))
+  }
   const entriesFor = (day: Date) => {
     const key = format(day, 'yyyy-MM-dd')
     return visibleEntries.filter((entry) => entry.date === key)
@@ -64,7 +99,7 @@ export function Calendar() {
             const activities = entriesFor(day)
             const isToday = isSameDay(day, today)
             const isSelected = isSameDay(day, selected)
-            const circle = category && dateCircleBackground(activities.map((entry) => entry.category.color))
+            const circle = category && dateCircleBackground(activities.map((entry) => entry.category?.color ?? '#a3a3ad'))
             const firstActivity = activities[0]
             return (
               <button
@@ -89,7 +124,7 @@ export function Calendar() {
                 ) : (
                   <>
                     {activities.slice(0, 2).map(({ id, title, category }) => (
-                      <span key={id} className="chip" title={title} style={{ color: category.color }}>{title}</span>
+                      <span key={id} className="chip" title={title} style={{ color: category?.color }}>{title}</span>
                     ))}
                     {activities.length > 2 && <span className="overflow">+{activities.length - 2} more</span>}
                   </>
@@ -102,22 +137,52 @@ export function Calendar() {
 
       <section className="agenda" aria-labelledby="selected-date">
         <header className="agenda-header">
-          <h2 id="selected-date" aria-live="polite">{format(selected, 'EEEE, MMMM d')}</h2>
-          <span>{selectedEntries.length} {selectedEntries.length === 1 ? 'activity' : 'activities'}</span>
+          <div>
+            <h2 id="selected-date" aria-live="polite">{format(selected, 'EEEE, MMMM d')}</h2>
+            {stored?.entries && (
+              <small className="agenda-count">
+                {selectedEntries.length} {selectedEntries.length === 1 ? 'activity' : 'activities'}
+              </small>
+            )}
+          </div>
+          <button className="today-button" disabled={!stored?.entries} onClick={() => setEditor('new')}>Add entry</button>
         </header>
-        {selectedEntries.length === 0 && <p className="empty">No activities on this date.</p>}
-        {selectedEntries.map(({ id, title, category, duration, notes }) => (
-          <details key={id} className="activity">
+        {!stored && storage !== 'error' && <p className="empty" role="status">Loading entries…</p>}
+        {(stored?.error || storage === 'error') && (
+          <p className="empty" role="alert">Could not open local storage.{' '}
+            <button className="today-button" onClick={() => {
+              if (storage === 'error') setStorage('loading')
+              setRetry(retry + 1)
+            }}>Retry</button>
+          </p>
+        )}
+        {stored?.entries && selectedEntries.length === 0 && <p className="empty">No activities on this date.</p>}
+        {selectedEntries.map(({ category, ...entry }) => (
+          <details key={entry.id} className="activity">
             <summary>
-              <span className="category-mark" style={{ backgroundColor: category.color }} />
-              <span className="activity-name"><strong>{title}</strong><small>{category.path.join(' / ')}</small></span>
-              <span className="duration">{duration}</span>
+              <span className="category-mark" style={{ backgroundColor: category?.color ?? '#a3a3ad' }} />
+              <span className="activity-name"><strong>{entry.title}</strong><small>{category?.path.join(' / ') ?? 'Unknown category'}</small></span>
+              <span className="duration">{formatDuration(entry.values[durationFieldId])}</span>
               <ChevronRight className="activity-chevron" size={16} aria-hidden="true" />
             </summary>
-            <p>{notes}</p>
+            {entry.notes && <p className="entry-notes">{entry.notes}</p>}
+            <div className="activity-actions">
+              <button className="today-button" onClick={() => setEditor(entry)}>Edit entry</button>
+            </div>
           </details>
         ))}
       </section>
+      {editor && (
+        <EntryEditor
+          entry={editor === 'new' ? undefined : editor}
+          date={format(selected, 'yyyy-MM-dd')}
+          categoryId={categoryId}
+          onClose={() => setEditor(null)}
+          onSave={saveEntry}
+          onDuplicate={async (id) => { await entryRepository.duplicate(id) }}
+          onDelete={(id) => entryRepository.remove(id)}
+        />
+      )}
     </main>
   )
 }
