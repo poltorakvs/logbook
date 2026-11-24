@@ -23,14 +23,38 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
     categories: async () => categoryOptions(categoryRecords(await db.categories.toArray())),
     async saveCategory(category: Category) {
       await db.transaction('rw', db.categories, async () => {
-        const records = categoryOptions(categoryRecords(await db.categories.toArray()))
+        const categories = categoryRecords(await db.categories.toArray())
+        const records = categoryOptions(categories)
         const parent = records.find(({ id }) => id === category.parentId)
         if (!category.name.trim()) throw new Error('Enter a category name.')
         if (!/^#[\da-f]{6}$/i.test(category.color)) throw new Error('Choose a valid color.')
         if (category.parentId && (!parent || parent.lineage.includes(category.id) || parent.id === category.id)) {
           throw new Error('Choose a parent outside this category’s branch.')
         }
-        await db.categories.put({ ...category, name: category.name.trim() })
+        const existing = categories.find(({ id }) => id === category.id)
+        const siblings = records.filter(({ parentId }) => parentId === category.parentId)
+        if (!existing || existing.parentId !== category.parentId) {
+          const siblingsById = new Map(categories.map((item) => [item.id, item]))
+          await db.categories.bulkPut(siblings.map(({ id }, order) => ({ ...siblingsById.get(id)!, order })))
+          await db.categories.put({ ...category, name: category.name.trim(), order: siblings.length })
+        } else {
+          await db.categories.put({ ...category, name: category.name.trim(), order: existing.order })
+        }
+      })
+    },
+    async moveCategory(id: string, direction: -1 | 1) {
+      await db.transaction('rw', db.categories, async () => {
+        const categories = categoryRecords(await db.categories.toArray())
+        const byId = new Map(categories.map((item) => [item.id, item]))
+        const item = byId.get(id)
+        if (!item) return
+        const siblings = categoryOptions(categories).filter(({ parentId }) => parentId === item.parentId)
+        const index = siblings.findIndex((sibling) => sibling.id === id)
+        const next = index + direction
+        if (index < 0 || !siblings[next]) return
+        const [moved] = siblings.splice(index, 1)
+        siblings.splice(next, 0, moved)
+        await db.categories.bulkPut(siblings.map((sibling, order) => ({ ...byId.get(sibling.id)!, order })))
       })
     },
     shortcuts: () => db.shortcuts.toArray(),

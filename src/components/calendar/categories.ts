@@ -21,22 +21,26 @@ export interface Category {
   icon?: string
   description?: string
   inheritColor?: boolean
+  order?: number
 }
 
 export type CategoryOption = Category & { ownColor: string; path: string[]; lineage: string[] }
 
 export function categoryRecords(saved: Category[]) {
-  const records = new Map<string, Category>(defaults.map(({ id, path, color }) => [
-    id, { id, name: path.at(-1)!, color, parentId: defaults.find((item) =>
+  const records = new Map<string, Category>(defaults.map(({ id, path, color }, order) => [
+    id, { id, order, name: path.at(-1)!, color, parentId: defaults.find((item) =>
       item.path.length === path.length - 1 && item.path.every((name, i) => name === path[i]))?.id ?? null },
   ]))
-  for (const category of saved) records.set(category.id, category)
+  for (const category of saved) {
+    records.set(category.id, { ...category, order: category.order ?? records.get(category.id)?.order })
+  }
   return [...records.values()]
 }
 
 export function categoryOptions(records: Category[]) {
   const byId = new Map(records.map((item) => [item.id, item]))
-  return records.map((item): CategoryOption => {
+  const sorted = [...records].sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity))
+  const options = sorted.map((item): CategoryOption => {
     const ancestry = [item]
     let parent = item.parentId ? byId.get(item.parentId) : undefined
     while (parent && !ancestry.includes(parent)) {
@@ -51,6 +55,16 @@ export function categoryOptions(records: Category[]) {
       lineage: ancestry.map(({ id }) => id),
     }
   })
+  const children = new Map<string | null, CategoryOption[]>()
+  for (const option of options) {
+    const siblings = children.get(option.parentId) ?? []
+    siblings.push(option)
+    children.set(option.parentId, siblings)
+  }
+  function branch(parentId: string | null): CategoryOption[] {
+    return (children.get(parentId) ?? []).flatMap((option) => [option, ...branch(option.id)])
+  }
+  return branch(null)
 }
 
 export function matchesCategory(category: CategoryOption, filter?: CategoryOption) {

@@ -1,5 +1,5 @@
 ﻿import { useState, type FormEvent, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react'
 import { newEntryId } from '../../core/entries'
 import { entryRepository } from '../../storage/repository'
 import type { CategoryOption } from './categories'
@@ -8,6 +8,8 @@ import { useCategories } from './useCategories'
 
 export function CategorySettings() {
   const categories = useCategories()
+  const [reordering, setReordering] = useState(false)
+  const [moveError, setMoveError] = useState('')
   const [editing, setEditing] = useState<CategoryOption | 'new' | null>(null)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [error, setError] = useState('')
@@ -83,10 +85,22 @@ export function CategorySettings() {
     })
   }
 
+  async function move(id: string, direction: -1 | 1) {
+    setSaving(true)
+    setMoveError('')
+    try {
+      await entryRepository.moveCategory(id, direction)
+    } catch {
+      setMoveError('Could not reorder this category.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   function renderBranch(parentId: string | null, hidden = false): ReactNode {
     return (
       <ul className="category-branch" hidden={hidden}>
-        {childrenByParent.get(parentId)?.map((category) => {
+        {childrenByParent.get(parentId)?.map((category, index, siblings) => {
           const hasChildren = childrenByParent.has(category.id)
           const open = expanded.has(category.id)
           const Chevron = open ? ChevronDown : ChevronRight
@@ -105,8 +119,21 @@ export function CategorySettings() {
                       <Chevron size={18} aria-hidden="true" />
                     </button>
                   )}
-                  <button className="today-button" disabled={saving} aria-label={'Edit ' + category.name}
-                    onClick={() => { setError(''); setEditing(category) }}>Edit</button>
+                  {reordering ? (
+                    <>
+                      <button className="today-button category-expand" type="button" disabled={saving || index === 0}
+                        aria-label={'Move ' + category.name + ' up'} onClick={() => void move(category.id, -1)}>
+                        <ArrowUp size={18} aria-hidden="true" />
+                      </button>
+                      <button className="today-button category-expand" type="button" disabled={saving || index === siblings.length - 1}
+                        aria-label={'Move ' + category.name + ' down'} onClick={() => void move(category.id, 1)}>
+                        <ArrowDown size={18} aria-hidden="true" />
+                      </button>
+                    </>
+                  ) : (
+                    <button className="today-button" disabled={saving} aria-label={'Edit ' + category.name}
+                      onClick={() => { setError(''); setEditing(category) }}>Edit</button>
+                  )}
                 </div>
               </div>
               {item?.id === category.id && editor}
@@ -123,10 +150,17 @@ export function CategorySettings() {
       <SettingsBack />
       <header className="page-header">
         <div><p className="brand">Logbook</p><h1>Categories</h1></div>
-        <button className="today-button" disabled={!categories || saving} onClick={() => { setError(''); setEditing('new') }}>Add category</button>
+        <button className="today-button" disabled={!categories || saving || reordering} onClick={() => { setError(''); setEditing('new') }}>Add category</button>
       </header>
       {categories === undefined && <p role="status">Loading categories…</p>}
       {categories === null && <p role="alert">Could not load categories.</p>}
+      {categories && !editing && (
+        <button className="today-button" type="button" disabled={saving}
+          onClick={() => { setMoveError(''); setReordering(!reordering) }}>
+          {reordering ? 'Done' : 'Reorder categories'}
+        </button>
+      )}
+      {moveError && <p role="alert">{moveError}</p>}
       {editing === 'new' && editor}
       {categories && renderBranch(null)}
     </main>

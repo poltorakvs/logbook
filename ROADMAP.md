@@ -4,7 +4,8 @@
 - [x] Stage 2 — Persistence and entries. Store typed entries in versioned IndexedDB behind a repository. Create from the selected date, edit, confirm deletion, duplicate, and backdate entries from the calendar. Repository tests cover reopening, live updates, stable IDs, and one-time sample seeding.
 - [ ] Stage 3 — Categories and calendar views.
   - [x] Create, edit and move nested categories with persistent names, icons, descriptions and color inheritance.
-  - [ ] Category ordering, custom field definitions, multiple category selection, and week and day views.
+  - [x] Reorder categories within their parent. Saved order carries through to the category pickers.
+  - [ ] Custom field definitions, multiple category selection, and week and day views.
 - [ ] Stage 4 — Quick logging.
   - [x] Dashboard and counters. Persist named, grouped shortcuts, reorder cards, and save independent timestamped observations with specific-entry undo. Show recent activity, daily totals, and correction controls.
   - [x] Measurement presets and input, numeric intensity buttons, completion, and quick note actions.
