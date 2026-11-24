@@ -62,3 +62,40 @@ test('Quick Log upgrades existing storage and preserves individually logged coun
     subscription.unsubscribe()
   }
 })
+
+test('category edits keep stable links and prevent cyclic ancestry', async (context) => {
+  const db = openDatabase(crypto.randomUUID())
+  context.after(() => db.delete())
+  const repository = createEntryRepository(db)
+  const parent = { id: 'new-parent', name: 'New parent', color: '#123456', parentId: null }
+  await repository.saveCategory(parent)
+  const child = { id: 'new-child', name: 'Child', color: '#abcdef', parentId: parent.id, inheritColor: true }
+  await repository.saveCategory(child)
+  const observation = await repository.save({
+    categoryId: child.id, date: '2025-03-01', title: 'Observation', notes: '', values: {},
+  }, undefined, '14:32:17')
+  assert.equal(new Date(observation.timestamp).getHours(), 14)
+  assert.equal(new Date(observation.timestamp).getSeconds(), 17)
+  await repository.saveCategory({ ...parent, name: 'Renamed', color: '#abcdef' })
+  const category = (await repository.categories()).find(({ id }) => id === child.id)
+  assert.deepEqual(category.path, ['Renamed', 'Child'])
+  assert.equal(category.color, '#abcdef')
+  assert.equal((await repository.list())[0].categoryId, child.id)
+  await assert.rejects(repository.saveCategory({ ...parent, parentId: child.id }), /outside/)
+  await repository.saveCategory({ ...child, parentId: null, inheritColor: false })
+  assert.deepEqual((await repository.categories()).find(({ id }) => id === child.id).path, ['Child'])
+})
+
+test('additional quick actions record just the selected field', async (context) => {
+  const db = openDatabase(crypto.randomUUID())
+  context.after(() => db.delete())
+  const repository = createEntryRepository(db)
+  const shortcut = { name: 'Observation', categoryId: 'study', fieldId: 'value', unit: '', amounts: [0, 2] }
+  for (const [actionId, input, value] of [
+    ['measurement', 0, 0], ['intensity', 2, 2], ['completion', false, false], ['text', ' Note ', 'Note'],
+  ]) {
+    const entry = await repository.logShortcut({ ...shortcut, actionId }, input)
+    assert.deepEqual(entry.values, { value })
+  }
+  await assert.rejects(repository.logShortcut({ ...shortcut, actionId: 'intensity' }, 4), /configured/)
+})

@@ -2,10 +2,13 @@
 
 - [x] Stage 1 — Shell and calendar. Five navigable destinations with active state. Responsive dark shell. Month controls, Today, date selection, named sample entries, overflow count, expandable activity details, and a hierarchical category picker that switches the overview to a circle-and-banner calendar on filtering. Lint, type checking, and production build pass.
 - [x] Stage 2 — Persistence and entries. Store typed entries in versioned IndexedDB behind a repository. Create from the selected date, edit, confirm deletion, duplicate, and backdate entries from the calendar. Repository tests cover reopening, live updates, stable IDs, and one-time sample seeding.
-- [ ] Stage 3 — Categories and calendar views. Create and reorder nested categories, customize fields and colors, and filter by multiple categories. Provide week and day views with notes and measurements.
+- [ ] Stage 3 — Categories and calendar views.
+  - [x] Create, edit and move nested categories with persistent names, icons, descriptions and color inheritance.
+  - [ ] Category ordering, custom field definitions, multiple category selection, and week and day views.
 - [ ] Stage 4 — Quick logging.
   - [x] Dashboard and counters. Persist named, grouped shortcuts, reorder cards, and save independent timestamped observations with specific-entry undo. Show recent activity, daily totals, and correction controls.
-  - [ ] Tracker actions and composite forms. Add intensity, measurement, completion, text, optional follow-up prompts, and explicitly selected active-session fields after the timer service is in place.
+  - [x] Measurement presets and input, numeric intensity buttons, completion, and quick note actions.
+  - [ ] Composite forms, optional follow-up prompts, and active-session fields.
 - [ ] Stage 5 — Timer. Recover running and paused sessions after reload. A finished session creates a calendar entry with the correct duration.
 - [ ] Stage 6 — Analytics. Show local charts and statistics over configurable periods. Test aggregation for missing values, explicit zero, incompatible units, and calendar boundaries.
 - [ ] Stage 7 — Backups. Export and import versioned JSON. A full export round-trips, invalid imports leave stored data intact, and merge and replace are explicit.

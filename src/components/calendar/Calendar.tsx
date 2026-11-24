@@ -1,7 +1,8 @@
 ﻿import { useEffect, useState } from 'react'
 import { addMonths, format, parseISO, isSameDay, isSameMonth, startOfMonth } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { categories, dateCircleBackground, matchesCategory } from './categories'
+import { dateCircleBackground, matchesCategory } from './categories'
+import { useCategories } from './useCategories'
 import { monthDays } from './monthDays'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { durationFieldId, formatDuration, type Entry, type EntryDraft } from '../../core/entries'
@@ -11,6 +12,7 @@ import { EntryEditor } from '../entries/EntryEditor'
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
 export function Calendar() {
+  const categories = useCategories() ?? []
   const [today] = useState(() => new Date())
   const [month, setMonth] = useState(() => startOfMonth(today))
   const [selected, setSelected] = useState(today)
@@ -43,8 +45,8 @@ export function Calendar() {
     return [{ ...entry, category: entryCategory }]
   })
 
-  async function saveEntry(draft: EntryDraft, id?: string) {
-    const entry = await entryRepository.save(draft, id)
+  async function saveEntry(draft: EntryDraft, id?: string, time?: string) {
+    const entry = await entryRepository.save(draft, id, time)
     if (category && !categories.some((item) => item.id === entry.categoryId && matchesCategory(item, category))) {
       setCategoryId('')
     }
@@ -161,10 +163,13 @@ export function Calendar() {
           <details key={entry.id} className="activity">
             <summary>
               <span className="category-mark" style={{ backgroundColor: category?.color ?? '#a3a3ad' }} />
-              <span className="activity-name"><strong>{entry.title}</strong><small>{category?.path.join(' / ') ?? 'Unknown category'}</small></span>
+              <span className="activity-name"><strong>{entry.title}</strong><small>{category?.path.join(' / ') ?? 'Unknown category'} · {format(entry.timestamp, 'HH:mm:ss')}</small></span>
               <span className="duration">{formatDuration(entry.values[durationFieldId])}</span>
               <ChevronRight className="activity-chevron" size={16} aria-hidden="true" />
             </summary>
+            {Object.entries(entry.values).filter(([id]) => id !== durationFieldId).map(([id, value]) => (
+              <p className="entry-notes" key={id}>{id}: {String(value)} {entry.units?.[id]}</p>
+            ))}
             {entry.notes && <p className="entry-notes">{entry.notes}</p>}
             <div className="activity-actions">
               <button className="today-button" onClick={() => setEditor(entry)}>Edit entry</button>
@@ -178,6 +183,7 @@ export function Calendar() {
           date={format(selected, 'yyyy-MM-dd')}
           categoryId={categoryId}
           onClose={() => setEditor(null)}
+          editTime
           onSave={saveEntry}
           onDuplicate={async (id) => { await entryRepository.duplicate(id) }}
           onDelete={(id) => entryRepository.remove(id)}

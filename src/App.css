@@ -280,3 +280,14 @@ h2 { font-size: 1rem; letter-spacing: -.015em; }
 @media (min-width: 650px) {
   .shortcut-grid, .shortcut-form fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.quick-input { min-width: 0; }
+.quick-input input {
+  width: min(13rem, 100%);
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #101012;
+  font-size: 1rem;
+}

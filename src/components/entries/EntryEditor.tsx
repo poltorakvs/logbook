@@ -1,7 +1,7 @@
 ﻿import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { format } from 'date-fns'
 import { durationFieldId, type Entry, type EntryDraft } from '../../core/entries'
-import { categories } from '../calendar/categories'
+import { useCategories } from '../calendar/useCategories'
 
 interface Props {
   entry?: Entry
@@ -17,6 +17,7 @@ interface Props {
 export function EntryEditor({ entry, editTime, date, categoryId, onClose, onSave, onDuplicate, onDelete }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const busy = useRef(false)
+  const categories = useCategories() ?? []
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState('')
@@ -61,7 +62,7 @@ export function EntryEditor({ entry, editTime, date, categoryId, onClose, onSave
       else values[id] = Number(value)
     })
     const time = fields.get('time')
-    const observationTime = typeof time === 'string' && time && time !== originalTime && time + ':00' !== originalTime
+    const observationTime = typeof time === 'string' && time && (String(fields.get('date')) !== entry?.date || (time !== originalTime && time + ':00' !== originalTime))
       ? time : undefined
     void run(() => onSave({
       categoryId: String(fields.get('category')),
@@ -100,7 +101,7 @@ export function EntryEditor({ entry, editTime, date, categoryId, onClose, onSave
             <input name="duration" type="number" inputMode="numeric" min="0" step="1"
               defaultValue={String(entry?.values[durationFieldId] ?? '')} />
           </label>
-          {editTime && <label>Local time<input name="time" type="time" step="1" defaultValue={originalTime} /></label>}
+          {editTime && <label>Local time<input name="time" type="time" step="1" defaultValue={originalTime} /><small>{entry ? null : "Leave blank to use the save time for today, or noon for an earlier date."}</small></label>}
           {numericFields.map(([id, value], index) => (
             <label key={id}>{id}{entry?.units?.[id] ? ' (' + entry.units[id] + ')' : ''}
               <input name={'value-' + index} type="number" step="any" defaultValue={String(value)} />

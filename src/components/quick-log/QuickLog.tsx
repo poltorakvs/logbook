@@ -2,13 +2,15 @@
 import { format, formatDistance } from 'date-fns'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Entry } from '../../core/entries'
-import { quickActions, type Shortcut } from '../../core/quickActions'
+import { quickActions, type ActionInput, type Shortcut } from '../../core/quickActions'
 import { entryRepository } from '../../storage/repository'
-import { categories } from '../calendar/categories'
+import { useCategories } from '../calendar/useCategories'
 import { EntryEditor } from '../entries/EntryEditor'
+import { ActionControls } from './ActionControls'
 import { ShortcutForm } from './ShortcutForm'
 
 export function QuickLog() {
+  const categories = useCategories() ?? []
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<Shortcut | 'new' | null>(null)
   const [entryEditor, setEntryEditor] = useState<Entry | null>(null)
@@ -45,14 +47,19 @@ export function QuickLog() {
     }
   }
 
-  function log(shortcut: Shortcut, amount: number) {
+  async function log(shortcut: Shortcut, input: ActionInput) {
     const timestamp = new Date()
-    void change(async () => {
-      const entry = await entryRepository.logShortcut(shortcut, amount, timestamp)
+    setError('')
+    try {
+      const entry = await entryRepository.logShortcut(shortcut, input, timestamp)
       setUndo((previous) => [...previous, entry])
       setNow(new Date())
       setMessage('Logged ' + shortcut.name)
-    })
+      return true
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not log this observation.')
+      return false
+    }
   }
 
   const shortcuts = data?.shortcuts ?? []
@@ -101,12 +108,13 @@ export function QuickLog() {
               const observations = entries.filter((entry) => entry.categoryId === shortcut.categoryId && Object.hasOwn(entry.values, shortcut.fieldId)
                 && (entry.units?.[shortcut.fieldId] ?? '') === shortcut.unit)
               const last = observations.reduce<Entry | undefined>((latest, entry) => !latest || entry.timestamp > latest.timestamp ? entry : latest, undefined)
-              const total = action?.total(shortcut, observations.filter((entry) => entry.date === today))
+              const total = action?.total?.(shortcut, observations.filter((entry) => entry.date === today))
               return (
                 <article className="shortcut-card" data-compact={shortcut.compact} key={shortcut.id}>
                   <h3 style={{ color: shortcut.color }}>{shortcut.icon} {shortcut.name}</h3>
                   <small>{category?.path.join(' / ') ?? 'Unknown category'}</small>
-                  <p><strong>{total}</strong> {shortcut.unit} today {shortcut.target !== undefined && '/ ' + shortcut.target}</p>
+                  {total !== undefined && <p><strong>{total}</strong> {shortcut.unit} today {shortcut.target !== undefined && '/ ' + shortcut.target}</p>}
+                  {total === undefined && last && <p>Latest: {String(last.values[shortcut.fieldId])} {shortcut.unit}</p>}
                   {!shortcut.compact && last && <small>Last logged {formatDistance(last.timestamp, now, { addSuffix: true })}</small>}
                   <div className="quick-controls">
                     {editing ? <>
@@ -116,8 +124,7 @@ export function QuickLog() {
                         {offset < 0 ? 'Move up' : 'Move down'}
                       </button>)}
                       <button className="today-button" onClick={() => void change(() => entryRepository.removeShortcut(shortcut.id))}>Remove shortcut</button>
-                    </> : shortcut.amounts.map((amount) => <button key={amount} className="today-button" disabled={!action}
-                      onClick={() => log(shortcut, amount)}>{amount > 0 ? '+' : ''}{amount} {shortcut.unit}</button>)}
+                    </> : <ActionControls shortcut={shortcut} onLog={(input) => log(shortcut, input)} />}
                   </div>
                 </article>
               )

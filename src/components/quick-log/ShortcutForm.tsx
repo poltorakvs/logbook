@@ -1,7 +1,7 @@
 ﻿import { useState, type FormEvent } from 'react'
 import { newEntryId } from '../../core/entries'
 import { quickActions, type Shortcut } from '../../core/quickActions'
-import { categories } from '../calendar/categories'
+import { useCategories } from '../calendar/useCategories'
 
 export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
   shortcut?: Shortcut
@@ -9,6 +9,9 @@ export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
   onSave: (shortcut: Shortcut) => Promise<void>
   onCancel: () => void
 }) {
+  const categories = useCategories() ?? []
+  const [actionId, setActionId] = useState(shortcut?.actionId ?? 'counter')
+  const control = quickActions[actionId]?.control
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -17,9 +20,10 @@ export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
     if (saving) return
     const fields = new FormData(event.currentTarget)
     const read = (name: string) => String(fields.get(name) ?? '').trim()
-    const amounts = [...new Set(read('amounts').split(',').map(Number))]
-    if (!read('name') || !read('fieldId') || amounts.some((amount) => !Number.isFinite(amount) || !amount)) {
-      setError('Enter a name, a field ID and nonzero increments separated by commas.')
+    const rawAmounts = read('amounts')
+    const amounts = rawAmounts ? [...new Set(rawAmounts.split(',').map((value) => value.trim() ? Number(value) : NaN))] : []
+    if (!read('name') || !read('fieldId') || amounts.some((amount) => !Number.isFinite(amount) || (control === 'increments' && !amount))) {
+      setError('Enter a name, a field ID and valid comma-separated values. Counter increments must be nonzero.')
       return
     }
     setSaving(true)
@@ -54,13 +58,19 @@ export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
         <label>Category<select name="category" defaultValue={shortcut?.categoryId}>
           {categories.map(({ id, path }) => <option key={id} value={id}>{path.join(' / ')}</option>)}
         </select></label>
-        <label>Action<select name="action" defaultValue={shortcut?.actionId}>
+        <label>Action<select name="action" value={actionId} onChange={(event) => setActionId(event.target.value)}>
           {Object.entries(quickActions).map(([id, action]) => <option key={id} value={id}>{action.label}</option>)}
         </select></label>
         <label>Field ID<input name="fieldId" required defaultValue={shortcut?.fieldId ?? 'quantity'} /></label>
-        <label>Increments<input name="amounts" required defaultValue={shortcut?.amounts.join(', ') ?? '1'} /></label>
+        {(control === 'increments' || control === 'scale' || control === 'number') && (
+          <label>{control === 'increments' ? 'Increments' : control === 'scale' ? 'Scale values' : 'Optional presets'}
+            <input key={control} name="amounts" required={control !== 'number'}
+              defaultValue={actionId === shortcut?.actionId ? shortcut.amounts.join(', ') :
+                control === 'increments' ? '1' : control === 'scale' ? '1, 2, 3, 4, 5' : ''} />
+          </label>
+        )}
         <label>Unit<input name="unit" defaultValue={shortcut?.unit} /></label>
-        <label>Daily target or limit<input name="target" type="number" step="any" defaultValue={shortcut?.target} /></label>
+        {control === 'increments' && <label>Daily target or limit<input name="target" type="number" step="any" defaultValue={shortcut?.target} /></label>}
         <label>Icon<input name="icon" maxLength={12} defaultValue={shortcut?.icon} /></label>
         <label>Color<input name="color" type="color" defaultValue={shortcut?.color ?? '#5eead4'} /></label>
         <label>Group<input name="group" defaultValue={shortcut?.group} /></label>

@@ -1,6 +1,6 @@
-﻿export const categories = [
+﻿const defaults = [
   { id: 'study', path: ['Study'], color: '#a5b4fc' },
-  { id: 'maths', path: ['Study', 'Maths'], color: '#c4b5fd' },
+  { id: 'maths', path: ['Study', 'Maths'], color: '#5eead4' },
   { id: 'linear-algebra', path: ['Study', 'Maths', 'Linear algebra'], color: '#a5b4fc' },
   { id: 'analysis', path: ['Study', 'Maths', 'Analysis'], color: '#c4b5fd' },
   { id: 'physics', path: ['Study', 'Physics'], color: '#7dd3fc' },
@@ -13,12 +13,49 @@
   { id: 'journal', path: ['Personal', 'Journal'], color: '#fdba74' },
 ] as const
 
-export type SampleCategory = (typeof categories)[number]
-
-export function matchesCategory(category: SampleCategory, filter?: SampleCategory) {
-  return !filter || filter.path.every((segment, index) => category.path[index] === segment)
+export interface Category {
+  id: string
+  parentId: string | null
+  name: string
+  color: string
+  icon?: string
+  description?: string
+  inheritColor?: boolean
 }
 
+export type CategoryOption = Category & { ownColor: string; path: string[]; lineage: string[] }
+
+export function categoryRecords(saved: Category[]) {
+  const records = new Map<string, Category>(defaults.map(({ id, path, color }) => [
+    id, { id, name: path.at(-1)!, color, parentId: defaults.find((item) =>
+      item.path.length === path.length - 1 && item.path.every((name, i) => name === path[i]))?.id ?? null },
+  ]))
+  for (const category of saved) records.set(category.id, category)
+  return [...records.values()]
+}
+
+export function categoryOptions(records: Category[]) {
+  const byId = new Map(records.map((item) => [item.id, item]))
+  return records.map((item): CategoryOption => {
+    const ancestry = [item]
+    let parent = item.parentId ? byId.get(item.parentId) : undefined
+    while (parent && !ancestry.includes(parent)) {
+      ancestry.unshift(parent)
+      parent = parent.parentId ? byId.get(parent.parentId) : undefined
+    }
+    return {
+      ...item,
+      ownColor: item.color,
+      color: [...ancestry].reverse().find((category) => !category.inheritColor || !category.parentId)?.color ?? item.color,
+      path: ancestry.map(({ name }) => name),
+      lineage: ancestry.map(({ id }) => id),
+    }
+  })
+}
+
+export function matchesCategory(category: CategoryOption, filter?: CategoryOption) {
+  return !filter || category.lineage.includes(filter.id)
+}
 export function dateCircleBackground(colors: string[]) {
   const distinct = [...new Set(colors)]
   if (distinct.length < 2) return distinct[0]

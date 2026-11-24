@@ -1,6 +1,7 @@
 ﻿import { newEntryId, saveEntryDraft, type EntryDraft } from '../core/entries.ts'
 import { format } from 'date-fns'
-import { quickActions, type Shortcut } from '../core/quickActions.ts'
+import { quickActions, type ActionInput, type Shortcut } from '../core/quickActions.ts'
+import { categoryOptions, categoryRecords, type Category } from '../components/calendar/categories.ts'
 import { openDatabase } from './database.ts'
 import { sampleEntries } from './sampleEntries.ts'
 
@@ -19,6 +20,19 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
   }
 
   return {
+    categories: async () => categoryOptions(categoryRecords(await db.categories.toArray())),
+    async saveCategory(category: Category) {
+      await db.transaction('rw', db.categories, async () => {
+        const records = categoryOptions(categoryRecords(await db.categories.toArray()))
+        const parent = records.find(({ id }) => id === category.parentId)
+        if (!category.name.trim()) throw new Error('Enter a category name.')
+        if (!/^#[\da-f]{6}$/i.test(category.color)) throw new Error('Choose a valid color.')
+        if (category.parentId && (!parent || parent.lineage.includes(category.id) || parent.id === category.id)) {
+          throw new Error('Choose a parent outside this category’s branch.')
+        }
+        await db.categories.put({ ...category, name: category.name.trim() })
+      })
+    },
     shortcuts: () => db.shortcuts.toArray(),
     async saveShortcut(shortcut: Shortcut) {
       await db.shortcuts.put(shortcut)
@@ -34,7 +48,7 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
     async removeShortcut(id: string) {
       await db.shortcuts.delete(id)
     },
-    async logShortcut(shortcut: Shortcut, input: number, now = new Date()) {
+    async logShortcut(shortcut: Shortcut, input: ActionInput, now = new Date()) {
       const action = Object.hasOwn(quickActions, shortcut.actionId) ? quickActions[shortcut.actionId] : undefined
       if (!action) throw new Error('This action is unavailable.')
       const entry = saveEntryDraft({

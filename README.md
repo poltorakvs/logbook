@@ -1,4 +1,4 @@
-# React + TypeScript + Vite
+﻿# React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
@@ -89,5 +89,13 @@ observations.
 
 The first slice provides counter actions through the code-defined registry and
 uses the existing category list. Timer controls, active-session observations,
-other tracker types, and composite forms are pending. Run `npm test` to verify
+and composite forms are pending. Run `npm test` to verify
 migration, persistence, counter bursts, and undo.
+
+Manage categories from **Settings**. A category can be top-level or have any
+existing category as its parent, and can use its own color or inherit its
+parent's. Renaming or moving a category retains its existing observations.
+
+Quick Log also supports **Measurement** with optional presets, **Intensity**
+with configured scale buttons, **Completion**, and **Quick note**. Calendar
+entry creation and editing expose an optional local observation time.
