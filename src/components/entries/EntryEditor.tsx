@@ -1,6 +1,8 @@
 ﻿import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { format } from 'date-fns'
 import { durationFieldId, type Entry, type EntryDraft } from '../../core/entries'
+import { fieldUnit, parseFieldValue } from '../../core/fields'
+import { CustomFieldInput } from './CustomFieldInput'
 import { useCategories } from '../calendar/useCategories'
 
 interface Props {
@@ -18,6 +20,8 @@ export function EntryEditor({ entry, editTime, date, categoryId, onClose, onSave
   const dialog = useRef<HTMLDialogElement>(null)
   const busy = useRef(false)
   const categories = useCategories() ?? []
+  const [selectedCategory, setSelectedCategory] = useState(entry?.categoryId ?? categoryId)
+  const customFields = categories.find(({ id }) => id === selectedCategory)?.fields ?? []
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState('')
@@ -45,7 +49,7 @@ export function EntryEditor({ entry, editTime, date, categoryId, onClose, onSave
   }
 
   const numericFields = Object.entries(entry?.values ?? {}).filter(([id, value]) =>
-    id !== durationFieldId && typeof value === 'number')
+    id !== durationFieldId && typeof value === 'number' && !customFields.some((field) => field.id === id))
   const originalTime = entry ? format(entry.timestamp, 'HH:mm:ss') : ''
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -61,6 +65,27 @@ export function EntryEditor({ entry, editTime, date, categoryId, onClose, onSave
       if (value === '') delete values[id]
       else values[id] = Number(value)
     })
+    const units = { ...entry?.units }
+    try {
+      for (const field of customFields) {
+        const raw = String(fields.get('custom-' + field.id) ?? '')
+        const previous = entry?.values[field.id]
+        if (previous !== undefined && raw === String(previous)) continue
+        const value = parseFieldValue(field, raw)
+        if (value === undefined) {
+          delete values[field.id]
+          delete units[field.id]
+        } else {
+          values[field.id] = value
+          const unit = fieldUnit(field)
+          if (unit) units[field.id] = unit
+          else delete units[field.id]
+        }
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Check the custom fields.')
+      return
+    }
     const time = fields.get('time')
     const observationTime = typeof time === 'string' && time && (String(fields.get('date')) !== entry?.date || (time !== originalTime && time + ':00' !== originalTime))
       ? time : undefined
@@ -70,7 +95,7 @@ export function EntryEditor({ entry, editTime, date, categoryId, onClose, onSave
       title: String(fields.get('title')),
       notes: String(fields.get('notes')),
       values,
-      units: entry?.units,
+      units,
       startedAt: entry?.startedAt,
       endedAt: entry?.endedAt,
     }, entry?.id, observationTime))
@@ -92,7 +117,7 @@ export function EntryEditor({ entry, editTime, date, categoryId, onClose, onSave
           <label>Title<input name="title" defaultValue={entry?.title} required /></label>
           <label>Date<input name="date" type="date" defaultValue={entry?.date ?? date} required /></label>
           <label>Category
-            <select name="category" defaultValue={entry?.categoryId ?? categoryId} required>
+            <select name="category" value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)} required>
               <option value="" disabled>Choose a category</option>
               {categories.map(({ id, path }) => <option key={id} value={id}>{path.join(' / ')}</option>)}
             </select>
@@ -102,6 +127,10 @@ export function EntryEditor({ entry, editTime, date, categoryId, onClose, onSave
               defaultValue={String(entry?.values[durationFieldId] ?? '')} />
           </label>
           {editTime && <label>Local time<input name="time" type="time" step="1" defaultValue={originalTime} /><small>{entry ? null : "Leave blank to use the save time for today, or noon for an earlier date."}</small></label>}
+          {customFields.map((field) => (
+            <CustomFieldInput key={field.id} field={field} value={entry?.values[field.id]}
+              required={Boolean(field.required && entry?.categoryId !== selectedCategory)} />
+          ))}
           {numericFields.map(([id, value], index) => (
             <label key={id}>{id}{entry?.units?.[id] ? ' (' + entry.units[id] + ')' : ''}
               <input name={'value-' + index} type="number" step="any" defaultValue={String(value)} />

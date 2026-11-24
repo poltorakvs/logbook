@@ -168,7 +168,7 @@ export function Calendar() {
               <ChevronRight className="activity-chevron" size={16} aria-hidden="true" />
             </summary>
             {Object.entries(entry.values).filter(([id]) => id !== durationFieldId).map(([id, value]) => (
-              <p className="entry-notes" key={id}>{id}: {String(value)} {entry.units?.[id]}</p>
+              <p className="entry-notes" key={id}>{category?.fields?.find((field) => field.id === id)?.name ?? id}: {String(value)} {entry.units?.[id]}</p>
             ))}
             {entry.notes && <p className="entry-notes">{entry.notes}</p>}
             <div className="activity-actions">

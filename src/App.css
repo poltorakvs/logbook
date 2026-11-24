@@ -317,3 +317,11 @@ a.settings-row:hover { background: var(--surface); }
 .category-branch .category-branch { padding-inline-start: 12px; border-inline-start: 1px solid var(--line); }
 .category-row-actions { display: flex; flex: none; gap: 6px; }
 .category-expand { display: grid; place-items: center; width: 44px; padding: 0; }
+
+.custom-fields { display: grid; gap: 8px; justify-items: start; }
+.shortcut-form .custom-field-row {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}

@@ -1,4 +1,6 @@
-﻿const defaults = [
+﻿import type { CustomField } from '../../core/fields.ts'
+
+const defaults = [
   { id: 'study', path: ['Study'], color: '#a5b4fc' },
   { id: 'maths', path: ['Study', 'Maths'], color: '#5eead4' },
   { id: 'linear-algebra', path: ['Study', 'Maths', 'Linear algebra'], color: '#a5b4fc' },
@@ -22,6 +24,7 @@ export interface Category {
   description?: string
   inheritColor?: boolean
   order?: number
+  fields?: CustomField[]
 }
 
 export type CategoryOption = Category & { ownColor: string; path: string[]; lineage: string[] }

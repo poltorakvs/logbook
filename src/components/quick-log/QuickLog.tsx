@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState } from 'react'
 import { format, formatDistance } from 'date-fns'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { fieldUnit } from '../../core/fields'
 import type { Entry } from '../../core/entries'
 import { quickActions, type ActionInput, type Shortcut } from '../../core/quickActions'
 import { entryRepository } from '../../storage/repository'
@@ -101,17 +102,19 @@ export function QuickLog() {
           <div className="shortcut-grid">
             {shortcuts.filter((shortcut) => shortcut.group === group).map((shortcut, index, groupShortcuts) => {
               const category = categories.find(({ id }) => id === shortcut.categoryId)
+              const field = category?.fields?.find(({ id }) => id === shortcut.fieldId)
+              const unit = field ? fieldUnit(field) ?? '' : shortcut.unit
               const action = Object.hasOwn(quickActions, shortcut.actionId) ? quickActions[shortcut.actionId] : undefined
               const observations = entries.filter((entry) => entry.categoryId === shortcut.categoryId && Object.hasOwn(entry.values, shortcut.fieldId)
-                && (entry.units?.[shortcut.fieldId] ?? '') === shortcut.unit)
+                && (entry.units?.[shortcut.fieldId] ?? '') === unit)
               const last = observations.reduce<Entry | undefined>((latest, entry) => !latest || entry.timestamp > latest.timestamp ? entry : latest, undefined)
               const total = action?.total?.(shortcut, observations.filter((entry) => entry.date === today))
               return (
                 <article className="shortcut-card" data-compact={shortcut.compact} key={shortcut.id}>
                   <h3 style={{ color: shortcut.color }}>{shortcut.icon} {shortcut.name}</h3>
                   <small>{category?.path.join(' / ') ?? 'Unknown category'}</small>
-                  {total !== undefined && <p><strong>{total}</strong> {shortcut.unit} today {shortcut.target !== undefined && '/ ' + shortcut.target}</p>}
-                  {total === undefined && last && <p>Latest: {String(last.values[shortcut.fieldId])} {shortcut.unit}</p>}
+                  {total !== undefined && <p><strong>{total}</strong> {unit} today {shortcut.target !== undefined && '/ ' + shortcut.target}</p>}
+                  {total === undefined && last && <p>Latest: {String(last.values[shortcut.fieldId])} {unit}</p>}
                   {!shortcut.compact && last && <small>Last logged {formatDistance(last.timestamp, now, { addSuffix: true })}</small>}
                   <div className="quick-controls">
                     {editing ? <>
@@ -121,7 +124,7 @@ export function QuickLog() {
                         {offset < 0 ? 'Move up' : 'Move down'}
                       </button>)}
                       <button className="today-button" onClick={() => void change(() => entryRepository.removeShortcut(shortcut.id))}>Remove shortcut</button>
-                    </> : <ActionControls shortcut={shortcut} onLog={(input) => log(shortcut, input)} />}
+                    </> : <ActionControls shortcut={{ ...shortcut, unit }} onLog={(input) => log(shortcut, input)} />}
                   </div>
                 </article>
               )

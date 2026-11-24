@@ -1,4 +1,5 @@
 ﻿import { newEntryId, saveEntryDraft, type EntryDraft } from '../core/entries.ts'
+import { fieldTypes, fieldUnit, validateFieldValue } from '../core/fields.ts'
 import { format } from 'date-fns'
 import { quickActions, type ActionInput, type Shortcut } from '../core/quickActions.ts'
 import { categoryOptions, categoryRecords, type Category } from '../components/calendar/categories.ts'
@@ -31,6 +32,13 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
         if (category.parentId && (!parent || parent.lineage.includes(category.id) || parent.id === category.id)) {
           throw new Error('Choose a parent outside this category’s branch.')
         }
+        const fields = category.fields ?? []
+        if (new Set(fields.map(({ id }) => id)).size !== fields.length ||
+          fields.some((field) => !field.id || field.id === 'duration-minutes' || !field.name.trim() ||
+            !Object.hasOwn(fieldTypes, field.type) || (field.type === 'selection' && !field.options?.length))) {
+          throw new Error('Give each field a name and add choices for selection fields.')
+        }
+        category = { ...category, fields: fields.map((field) => ({ ...field, name: field.name.trim() })) }
         const existing = categories.find(({ id }) => id === category.id)
         const siblings = records.filter(({ parentId }) => parentId === category.parentId)
         if (!existing || existing.parentId !== category.parentId) {
@@ -75,13 +83,18 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
     async logShortcut(shortcut: Shortcut, input: ActionInput, now = new Date()) {
       const action = Object.hasOwn(quickActions, shortcut.actionId) ? quickActions[shortcut.actionId] : undefined
       if (!action) throw new Error('This action is unavailable.')
+      const values = action.values(shortcut, input)
+      const category = await db.categories.get(shortcut.categoryId)
+      const field = category?.fields?.find(({ id }) => id === shortcut.fieldId)
+      if (field) validateFieldValue(field, values[field.id])
+      const unit = field ? fieldUnit(field) : shortcut.unit
       const entry = saveEntryDraft({
         categoryId: shortcut.categoryId,
         title: shortcut.name,
         date: format(now, 'yyyy-MM-dd'),
         notes: '',
-        values: action.values(shortcut, input),
-        units: shortcut.unit ? { [shortcut.fieldId]: shortcut.unit } : undefined,
+        values,
+        units: unit ? { [shortcut.fieldId]: unit } : undefined,
       }, undefined, now)
       await db.entries.add(entry)
       return entry
@@ -89,9 +102,15 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
     initialize,
     list: () => db.entries.orderBy('date').toArray(),
     async save(draft: EntryDraft, id?: string, observationTime?: string) {
-      return db.transaction('rw', db.entries, async () => {
+      return db.transaction('rw', db.entries, db.categories, async () => {
         const existing = id ? await db.entries.get(id) : undefined
         if (id && !existing) throw new Error('This entry no longer exists.')
+        const category = await db.categories.get(draft.categoryId)
+        for (const field of category?.fields ?? []) {
+          const value = Object.hasOwn(draft.values, field.id) ? draft.values[field.id] : undefined
+          const previous = existing && Object.hasOwn(existing.values, field.id) ? existing.values[field.id] : undefined
+          if (existing?.categoryId !== draft.categoryId || value !== previous) validateFieldValue(field, value)
+        }
         const entry = saveEntryDraft(draft, existing, new Date(), observationTime)
         await db.entries.put(entry)
         return entry

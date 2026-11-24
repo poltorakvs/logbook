@@ -1,6 +1,7 @@
 ﻿import { useState, type FormEvent } from 'react'
 import { newEntryId } from '../../core/entries'
 import { quickActions, type Shortcut } from '../../core/quickActions'
+import { fieldUnit } from '../../core/fields'
 import { useCategories } from '../calendar/useCategories'
 
 export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
@@ -10,10 +11,18 @@ export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
   onCancel: () => void
 }) {
   const categories = useCategories() ?? []
+  const [selectedCategory, setSelectedCategory] = useState(shortcut?.categoryId ?? '')
+  const categoryId = selectedCategory || categories[0]?.id
+  const availableFields = categories.find(({ id }) => id === categoryId)?.fields ?? []
   const [actionId, setActionId] = useState(shortcut?.actionId ?? 'counter')
   const control = quickActions[actionId]?.control
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+
+  function fieldUnitForShortcut(id: string) {
+    const field = availableFields.find((item) => item.id === id)
+    return field ? fieldUnit(field) ?? '' : undefined
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -40,7 +49,7 @@ export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
         compact: fields.has('compact'),
         actionId: read('action'),
         fieldId: read('fieldId'),
-        unit: read('unit'),
+        unit: fieldUnitForShortcut(read('fieldId')) ?? read('unit'),
         amounts,
         target: read('target') ? Number(read('target')) : undefined,
       })
@@ -55,13 +64,17 @@ export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
       <h2>{shortcut ? 'Edit shortcut' : 'New shortcut'}</h2>
       <fieldset disabled={saving}>
         <label>Name<input name="name" required defaultValue={shortcut?.name} /></label>
-        <label>Category<select name="category" defaultValue={shortcut?.categoryId}>
+        <label>Category<select name="category" value={categoryId ?? ''} onChange={(event) => setSelectedCategory(event.target.value)} required>
           {categories.map(({ id, path }) => <option key={id} value={id}>{path.join(' / ')}</option>)}
         </select></label>
         <label>Action<select name="action" value={actionId} onChange={(event) => setActionId(event.target.value)}>
           {Object.entries(quickActions).map(([id, action]) => <option key={id} value={id}>{action.label}</option>)}
         </select></label>
-        <label>Field ID<input name="fieldId" required defaultValue={shortcut?.fieldId ?? 'quantity'} /></label>
+        <label>Field ID<input name="fieldId" list="quick-log-field-ids" required defaultValue={shortcut?.fieldId ?? 'quantity'} />
+          <datalist id="quick-log-field-ids">
+            {availableFields.map(({ id, name }) => <option key={id} value={id} label={name} />)}
+          </datalist>
+        </label>
         {(control === 'increments' || control === 'scale' || control === 'number') && (
           <label>{control === 'increments' ? 'Increments' : control === 'scale' ? 'Scale values' : 'Optional presets'}
             <input key={control} name="amounts" required={control !== 'number'}

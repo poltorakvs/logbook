@@ -128,3 +128,34 @@ test('category ordering survives reopening and stays within each parent', async 
   assert.equal(childrenOf(updated, 'study').at(-1), child.id)
   assert.deepEqual(childrenOf(updated, 'maths'), ['analysis', 'linear-algebra'])
 })
+
+test('category fields keep stable IDs and distinguish missing observations from zero and false', async (context) => {
+  const db = openDatabase(crypto.randomUUID())
+  context.after(() => db.delete())
+  const repository = createEntryRepository(db)
+  const category = {
+    id: 'custom-fields', name: 'Custom fields', color: '#abcdef', parentId: null,
+    fields: [
+      { id: 'cycles', name: 'Cycles', type: 'integer', unit: 'cycles', required: true },
+      { id: 'completed', name: 'Completed', type: 'boolean' },
+      { id: 'effort', name: 'Effort', type: 'rating' },
+    ],
+  }
+  await repository.saveCategory(category)
+  const draft = { categoryId: category.id, date: '2025-01-01', title: 'Session', notes: '', values: {} }
+  await assert.rejects(repository.save(draft), /Cycles/)
+  await assert.rejects(repository.save({ ...draft, values: { cycles: 0, effort: 6 } }), /Effort/)
+  const entry = await repository.save({ ...draft, values: { cycles: 0, completed: false } })
+  assert.deepEqual(entry.values, { cycles: 0, completed: false })
+  await repository.saveCategory({
+    ...category,
+    fields: [{ ...category.fields[0], name: 'Repetitions' }, category.fields[1]],
+  })
+  const reloaded = (await repository.categories()).find(({ id }) => id === category.id)
+  assert.equal(reloaded.fields[0].id, 'cycles')
+  assert.equal(reloaded.fields[0].name, 'Repetitions')
+  assert.deepEqual((await repository.list())[0].values, entry.values)
+  const shortcut = { name: 'Completion', categoryId: category.id, fieldId: 'completed', actionId: 'completion' }
+  assert.deepEqual((await repository.logShortcut(shortcut, false)).values, { completed: false })
+  await assert.rejects(repository.logShortcut({ ...shortcut, actionId: 'measurement' }, 2), /Completed/)
+})

@@ -30,7 +30,7 @@ export function RecentActivity() {
               <small>{category?.path.join(' / ')} · {format(entry.timestamp, 'MMM d, HH:mm:ss')}</small>
               {Object.entries(entry.values).map(([id, value]) => {
                 const unit = entry.units?.[id] ?? (id === durationFieldId ? 'min' : '')
-                return <small key={id}>{id}: {String(value)} {unit}</small>
+                return <small key={id}>{category?.fields?.find((field) => field.id === id)?.name ?? id}: {String(value)} {unit}</small>
               })}
               {entry.notes && <p className="entry-notes">{entry.notes}</p>}
             </div>

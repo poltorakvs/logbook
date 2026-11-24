@@ -5,7 +5,8 @@
 - [ ] Stage 3 — Categories and calendar views.
   - [x] Create, edit and move nested categories with persistent names, icons, descriptions and color inheritance.
   - [x] Reorder categories within their parent. Saved order carries through to the category pickers.
-  - [ ] Custom field definitions, multiple category selection, and week and day views.
+  - [x] Define typed category fields with stable IDs, units, choices and required values. Use them in the entry editor and Quick Log.
+  - [ ] Multiple category selection, and week and day views.
 - [ ] Stage 4 — Quick logging.
   - [x] Dashboard and counters. Persist named, grouped shortcuts, reorder cards, and save independent timestamped observations with specific-entry undo. Show recent activity, daily totals, and correction controls.
   - [x] Measurement presets and input, numeric intensity buttons, completion, and quick note actions.

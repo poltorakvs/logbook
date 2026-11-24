@@ -4,12 +4,15 @@ import { newEntryId } from '../../core/entries'
 import { entryRepository } from '../../storage/repository'
 import type { CategoryOption } from './categories'
 import { SettingsBack } from '../settings/SettingsBack'
+import { FieldDefinitions } from './FieldDefinitions'
+import type { CustomField } from '../../core/fields'
 import { useCategories } from './useCategories'
 
 export function CategorySettings() {
   const categories = useCategories()
   const [reordering, setReordering] = useState(false)
   const [moveError, setMoveError] = useState('')
+  const [fieldDefinitions, setFields] = useState<CustomField[]>([])
   const [editing, setEditing] = useState<CategoryOption | 'new' | null>(null)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [error, setError] = useState('')
@@ -30,6 +33,7 @@ export function CategorySettings() {
         color: read('color'),
         icon: read('icon'),
         description: read('description'),
+        fields: fieldDefinitions,
         inheritColor: fields.has('inherit'),
       })
       const parent = categories?.find(({ id }) => id === read('parent'))
@@ -58,6 +62,7 @@ export function CategorySettings() {
         <label>Description<input name="description" defaultValue={item?.description} /></label>
         <label className="shortcut-check"><input name="inherit" type="checkbox" defaultChecked={item?.inheritColor} /> Inherit parent color</label>
       </fieldset>
+      <fieldset disabled={saving}><FieldDefinitions fields={fieldDefinitions} onChange={setFields} /></fieldset>
       {error && <p role="alert">{error}</p>}
       <div className="quick-controls">
         <button className="today-button" type="button" disabled={saving} onClick={() => setEditing(null)}>Cancel</button>
@@ -132,7 +137,7 @@ export function CategorySettings() {
                     </>
                   ) : (
                     <button className="today-button" disabled={saving} aria-label={'Edit ' + category.name}
-                      onClick={() => { setError(''); setEditing(category) }}>Edit</button>
+                      onClick={() => { setError(''); setFields(category.fields ?? []); setEditing(category) }}>Edit</button>
                   )}
                 </div>
               </div>
@@ -150,7 +155,7 @@ export function CategorySettings() {
       <SettingsBack />
       <header className="page-header">
         <div><p className="brand">Logbook</p><h1>Categories</h1></div>
-        <button className="today-button" disabled={!categories || saving || reordering} onClick={() => { setError(''); setEditing('new') }}>Add category</button>
+        <button className="today-button" disabled={!categories || saving || reordering} onClick={() => { setError(''); setFields([]); setEditing('new') }}>Add category</button>
       </header>
       {categories === undefined && <p role="status">Loading categories…</p>}
       {categories === null && <p role="alert">Could not load categories.</p>}
