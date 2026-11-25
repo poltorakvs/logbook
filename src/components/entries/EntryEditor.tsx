@@ -123,7 +123,7 @@ export function EntryEditor({ entry, editTime, date, categoryId, onClose, onSave
             </select>
           </label>
           <label>Duration (minutes)
-            <input name="duration" type="number" inputMode="numeric" min="0" step="1"
+            <input name="duration" type="number" inputMode="decimal" min="0" step="any"
               defaultValue={String(entry?.values[durationFieldId] ?? '')} />
           </label>
           {editTime && <label>Local time<input name="time" type="time" step="1" defaultValue={originalTime} /><small>{entry ? null : "Leave blank to use the save time for today, or noon for an earlier date."}</small></label>}

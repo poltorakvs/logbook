@@ -15,6 +15,7 @@ export interface EntryDraft {
 
 export interface Entry extends EntryDraft {
   id: string
+  activityType?: string
   timestamp: number
   createdAt: number
   updatedAt: number
@@ -57,6 +58,7 @@ export function saveEntryDraft(draft: EntryDraft, existing?: Entry, now = new Da
     ...draft,
     title,
     id: existing?.id ?? newEntryId(),
+    activityType: existing?.activityType ?? (existing ? undefined : 'entry'),
     timestamp,
     createdAt: existing?.createdAt ?? now.getTime(),
     updatedAt: now.getTime(),
@@ -65,7 +67,13 @@ export function saveEntryDraft(draft: EntryDraft, existing?: Entry, now = new Da
 
 export function formatDuration(value: FieldValue | undefined) {
   if (typeof value !== 'number') return ''
-  const hours = Math.floor(value / 60)
-  const minutes = value % 60
-  return [hours ? hours + ' hr' : '', minutes || !hours ? minutes + ' min' : ''].filter(Boolean).join(' ')
+  const totalSeconds = Math.floor(value * 60 + 1e-8)
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor(totalSeconds / 60) % 60
+  const seconds = totalSeconds % 60
+  return [
+    hours ? hours + ' hr' : '',
+    minutes || !totalSeconds ? minutes + ' min' : '',
+    seconds ? seconds + ' sec' : '',
+  ].filter(Boolean).join(' ')
 }

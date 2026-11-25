@@ -233,7 +233,8 @@ h2 { font-size: 1rem; letter-spacing: -.015em; }
 .entry-editor::backdrop { background: #000a; }
 .entry-editor form, .entry-editor fieldset { display: grid; gap: 10px; min-width: 0; }
 .entry-editor label { display: grid; gap: 4px; font-size: .83rem; }
-.entry-editor input, .entry-editor select, .entry-editor textarea {
+.entry-editor input, .entry-editor select, .entry-editor textarea,
+.timer-form input, .timer-form select, .timer-form textarea {
   width: 100%;
   min-width: 0;
   min-height: 44px;
@@ -256,6 +257,55 @@ h2 { font-size: 1rem; letter-spacing: -.015em; }
 .activity-actions { padding: 0 18px 10px; }
 .activity-name, .entry-notes { overflow-wrap: anywhere; }
 .entry-notes { white-space: pre-wrap; }
+
+.timer-banner {
+  width: min(100%, 55rem);
+  margin-inline: auto;
+  padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    0 max(12px, env(safe-area-inset-left));
+}
+.timer-banner + div .content,
+.timer-banner ~ .content { padding-top: 12px; }
+.timer-banner a, .timer-readout, .timer-form {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 12px;
+}
+.timer-banner a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.timer-banner a span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.timer-clock { font-variant-numeric: tabular-nums; }
+.timer-readout .timer-clock { display: block; font-size: 2.5rem; font-weight: 650; }
+.timer-readout p { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.timer-form { margin-block: 12px; }
+.timer-form fieldset, .timer-form label { display: grid; gap: 8px; min-width: 0; }
+.timer-form input, .timer-form select, .timer-form textarea { min-height: 44px; font-size: 1rem; }
+.timer-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.timer-session-actions { margin-top: 12px; }
+.timer-sessions { display: grid; gap: 12px; }
+.timer-icon { display: grid; place-items: center; width: 44px; padding: 0; }
+.timer-readout h2 { overflow-wrap: anywhere; }
+.activity-link { display: inline-flex; align-items: center; }
+.activity-filters { display: grid; gap: 12px; margin-bottom: 16px; }
+.activity-filters legend { font-size: .85rem; font-weight: 650; margin-bottom: 4px; }
+.activity-filter-options, .activity-filter-dates { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }
+.activity-filter-options label {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  font-size: .85rem;
+}
+.activity-filter-dates label { display: grid; gap: 4px; font-size: .85rem; }
+.activity-filter-dates input {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 1rem;
+}
 
 .quick-log { display: grid; align-content: start; gap: 12px; }
 .quick-log > .page-header { margin-bottom: 0; }

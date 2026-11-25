@@ -87,9 +87,8 @@ and field ID. Use matching units on cards that track the same quantity. Cards
 can be grouped and reordered within a group. Removing a shortcut preserves its
 observations.
 
-The first slice provides counter actions through the code-defined registry and
-uses the existing category list. Timer controls, active-session observations,
-and composite forms are pending. Run `npm test` to verify
+Quick Log uses the existing category list. Composite forms, optional follow-up
+prompts, and active-session fields are deferred. Run `npm test` to verify
 migration, persistence, counter bursts, and undo.
 
 Manage categories from **Settings**. A category can be top-level or have any
@@ -99,3 +98,22 @@ parent's. Renaming or moving a category retains its existing observations.
 Quick Log also supports **Measurement** with optional presets, **Intensity**
 with configured scale buttons, **Completion**, and **Quick note**. Calendar
 entry creation and editing expose an optional local observation time.
+
+## Timer
+
+Choose a category in **Timer** and start a session. Use **Edit** to change its
+title and notes while running or paused. Use **Start timer** again to run another
+session, even in the same category. Each session has its own controls and
+recovers after reload. The timer banner shows elapsed time for one session or
+running and paused counts for multiple sessions.
+
+Use **Finish** to review the duration in seconds and fill in the category’s
+tracking fields. **Save session** creates a calendar entry on the local date
+the timer started, including for sessions that cross midnight. Paused time is
+excluded from the measured duration.
+
+Open **Settings → Timer History** to find finished sessions and edit their
+titles and notes. **Settings → Recent Activity** also shows timers, Quick Log
+actions, and calendar entries. Select any combination of activity types and use
+**From** and **To** to filter by inclusive local calendar dates. Older entries
+without a recorded type appear as **Unclassified**.

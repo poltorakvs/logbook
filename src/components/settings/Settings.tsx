@@ -1,18 +1,22 @@
 ﻿import { BarChart3, ChevronRight, FolderTree, History, Moon } from 'lucide-react'
 import { CategorySettings } from '../calendar/CategorySettings'
+import { Timer } from 'lucide-react'
 import { RecentActivity } from './RecentActivity'
 import { SettingsBack } from './SettingsBack'
 
 const pages = [
   { id: 'categories', label: 'Categories', icon: FolderTree },
   { id: 'recent-activity', label: 'Recent Activity', icon: History },
+  { id: 'timer-history', label: 'Timer History', icon: Timer },
   { id: 'theme', label: 'Theme', icon: Moon },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
 ] as const
 
 export function Settings({ page }: { page?: string }) {
   if (page === 'categories') return <CategorySettings />
-  if (page === 'recent-activity') return <RecentActivity />
+  if (page === 'recent-activity' || page === 'timer-history') {
+    return <RecentActivity key={page} timersOnly={page === 'timer-history'} />
+  }
   if (page === 'theme' || page === 'analytics') return (
     <main className="content quick-log">
       <SettingsBack />

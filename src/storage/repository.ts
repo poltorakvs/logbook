@@ -1,5 +1,8 @@
 ﻿import { newEntryId, saveEntryDraft, type EntryDraft } from '../core/entries.ts'
 import { fieldTypes, fieldUnit, validateFieldValue } from '../core/fields.ts'
+import { activityType } from '../core/activity.ts'
+import type { FieldValue } from '../core/entries.ts'
+import { changeTimer, startTimer, timerEntry, type TimerChange, type TimerDetails } from '../core/timer.ts'
 import { format } from 'date-fns'
 import { quickActions, type ActionInput, type Shortcut } from '../core/quickActions.ts'
 import { categoryOptions, categoryRecords, type Category } from '../components/calendar/categories.ts'
@@ -20,7 +23,67 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
     return initialization
   }
 
+  async function activeTimer(id: string) {
+    const timer = await db.activeTimers.get(id)
+    if (!timer) throw new Error('This session is no longer active.')
+    return timer
+  }
+
   return {
+    activeTimers: () => db.activeTimers.orderBy('startedAt').toArray(),
+    async startTimer(categoryId: string, details: TimerDetails, now = Date.now()) {
+      return db.transaction('rw', db.activeTimers, db.categories, async () => {
+        const category = categoryRecords(await db.categories.toArray()).find(({ id }) => id === categoryId)
+        if (!category) throw new Error('Choose a category.')
+        const timer = startTimer(categoryId, details, now)
+        await db.activeTimers.add(timer)
+        return timer
+      })
+    },
+    async changeTimer(id: string, change: TimerChange, now = Date.now()) {
+      return db.transaction('rw', db.activeTimers, async () => {
+        const timer = changeTimer(await activeTimer(id), change, now)
+        await db.activeTimers.put(timer)
+        return timer
+      })
+    },
+    async discardTimer(id: string) {
+      await db.transaction('rw', db.activeTimers, async () => {
+        await activeTimer(id)
+        await db.activeTimers.delete(id)
+      })
+    },
+    async editFinishedTimer(id: string, details: TimerDetails) {
+      await db.transaction('rw', db.entries, db.categories, async () => {
+        const entry = await db.entries.get(id)
+        if (!entry || activityType(entry) !== 'timer') throw new Error('This timer entry no longer exists.')
+        const category = categoryRecords(await db.categories.toArray()).find(({ id }) => id === entry.categoryId)
+        await db.entries.put({
+          ...entry, title: details.title.trim() || category?.name || 'Timed session',
+          notes: details.notes, updatedAt: Date.now(),
+        })
+      })
+    },
+    async finishTimer(id: string, values: Record<string, FieldValue>, durationSeconds?: number, now = Date.now()) {
+      return db.transaction('rw', db.activeTimers, db.entries, db.categories, async () => {
+        const timer = await activeTimer(id)
+        const category = categoryRecords(await db.categories.toArray()).find(({ id }) => id === timer.categoryId)
+        const checkedValues: Record<string, FieldValue> = Object.create(null)
+        const units: Record<string, string> = Object.create(null)
+        for (const field of category?.fields ?? []) {
+          const value = Object.hasOwn(values, field.id) ? values[field.id] : undefined
+          validateFieldValue(field, value)
+          if (value === undefined) continue
+          checkedValues[field.id] = value
+          const unit = fieldUnit(field)
+          if (unit) units[field.id] = unit
+        }
+        const entry = timerEntry(timer, category?.name ?? 'Timed session', checkedValues, units, now, durationSeconds)
+        await db.entries.add(entry)
+        await db.activeTimers.delete(id)
+        return entry
+      })
+    },
     categories: async () => categoryOptions(categoryRecords(await db.categories.toArray())),
     async saveCategory(category: Category) {
       await db.transaction('rw', db.categories, async () => {
@@ -88,7 +151,7 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
       const field = category?.fields?.find(({ id }) => id === shortcut.fieldId)
       if (field) validateFieldValue(field, values[field.id])
       const unit = field ? fieldUnit(field) : shortcut.unit
-      const entry = saveEntryDraft({
+      const draft = saveEntryDraft({
         categoryId: shortcut.categoryId,
         title: shortcut.name,
         date: format(now, 'yyyy-MM-dd'),
@@ -96,6 +159,7 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
         values,
         units: unit ? { [shortcut.fieldId]: unit } : undefined,
       }, undefined, now)
+      const entry = { ...draft, activityType: shortcut.actionId }
       await db.entries.add(entry)
       return entry
     },

@@ -11,9 +11,12 @@
 - [ ] Stage 4 — Quick logging.
   - [x] Dashboard and counters. Persist named, grouped shortcuts, reorder cards, and save independent timestamped observations with specific-entry undo. Show recent activity, daily totals, and correction controls.
   - [x] Measurement presets and input, numeric intensity buttons, completion, and quick note actions.
-  - [ ] Composite forms, optional follow-up prompts, and active-session fields.
-- [ ] Stage 5 — Timer. Recover running and paused sessions after reload. A finished session creates a calendar entry with the correct duration.
+  - [ ] Composite forms, optional follow-up prompts, and active-session fields. Deferred to move on to Stage 5.
+- [x] Stage 5 — Timer. Start, pause, resume, and discard a persistent session. Edit title and notes while timing, review the duration and category fields before saving, and see the active session across pages. Finishing writes one entry on the session’s local start date, with paused time excluded.
+  - [x] Edit running, paused, and finished timer details. Settings includes timer history and recent activity filters for any combination of activity types and an inclusive local date range.
+  - [x] Run multiple timers in parallel, including in the same category. Each session has independent controls and persists across reloads.
 - [ ] Stage 6 — Analytics. Show local charts and statistics over configurable periods. Test aggregation for missing values, explicit zero, incompatible units, and calendar boundaries.
 - [ ] Stage 7 — Backups. Export and import versioned JSON. A full export round-trips, invalid imports leave stored data intact, and merge and replace are explicit.
 - [ ] Stage 8 — PWA. Install on iPhone, load and log offline after installation, and verify updates preserve data.
 - [ ] Stage 9 — Release polish. Verify keyboard and touch flows, review performance and security, and document setup and backups.
+  - [ ] Add a calendar layout switch for day and week views that shows timed entries as blocks on an iPhone-style hourly grid.
