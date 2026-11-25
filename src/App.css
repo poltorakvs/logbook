@@ -26,6 +26,9 @@ h2 { font-size: 1rem; letter-spacing: -.015em; }
 .today-button:hover, .month-controls button:hover { background: #27272b; }
 .calendar { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
 .calendar-header { padding: 7px 10px; }
+.calendar-views { display: flex; gap: 6px; margin-bottom: 8px; }
+.calendar-views button { min-height: 44px; text-transform: capitalize; }
+.calendar-views button[aria-pressed="true"] { border-color: var(--accent); }
 .weekdays, .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .weekdays { text-align: center; color: var(--muted); font-size: .68rem; padding: 5px 0 8px; }
 .month-grid { gap: 1px; background: var(--line); border-top: 1px solid var(--line); }
@@ -68,6 +71,7 @@ h2 { font-size: 1rem; letter-spacing: -.015em; }
 .overflow { color: var(--muted); font-size: .59rem; padding-inline: 2px; }
 .agenda { margin-top: 19px; }
 .agenda-header { margin-bottom: 8px; }
+.agenda-day { margin: 14px 0 6px; font-size: .9rem; }
 .agenda-count, .duration, .activity-name small { color: var(--muted); font-size: .75rem; }
 .empty { border-top: 1px solid var(--line); color: var(--muted); padding: 15px 0; font-size: .86rem; }
 .activity { border-top: 1px solid var(--line); }
