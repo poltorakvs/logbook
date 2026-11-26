@@ -23,7 +23,8 @@ export function TrendChart({ buckets, granularity, color, bars, valueLabel, roll
   const bucket = buckets.find(({ start }) => start.getTime() === selected)
   const label = (id: number) => format(id, granularity === 'Hour' ? 'HH:mm' :
     granularity === 'Year' ? 'yyyy' : granularity === 'Month' ? 'MMM yy' : 'MMM d')
-  const exactLabel = (id: number) => format(id, granularity === 'Hour' ? 'MMM d, yyyy HH:mm xxx' : 'MMM d, yyyy')
+  const exactLabel = (id: number) => format(id, granularity === 'Hour' ? 'MMM d, yyyy HH:mm xxx'
+    : granularity === 'Month' ? 'MMMM yyyy' : granularity === 'Year' ? 'yyyy' : 'MMM d, yyyy')
   const recorded = buckets.filter(({ value }) => value !== null)
 
   if (!recorded.length) return <p className="empty">No observations in this period.</p>
@@ -31,10 +32,7 @@ export function TrendChart({ buckets, granularity, color, bars, valueLabel, roll
     <>
       <div className="analytics-chart">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 12, right: 10, bottom: 0, left: 4 }}
-            onClick={(state) => {
-              if (state?.activeLabel !== undefined) setSelected(Number(state.activeLabel))
-            }}>
+          <ComposedChart data={data} margin={{ top: 12, right: 10, bottom: 0, left: 4 }}>
             <CartesianGrid vertical={false} stroke="var(--line)" />
             <XAxis dataKey="id" tickFormatter={label} minTickGap={24} tick={{ fill: 'var(--muted)', fontSize: 11 }} />
             <YAxis width={64} tickFormatter={valueLabel} tick={{ fill: 'var(--muted)', fontSize: 11 }} />
@@ -43,9 +41,12 @@ export function TrendChart({ buckets, granularity, color, bars, valueLabel, roll
               contentStyle={{ background: 'var(--surface)', borderColor: 'var(--line)', borderRadius: 8 }}
               labelStyle={{ color: 'var(--accent)' }} />
             {bars
-              ? <Bar name="Recorded" dataKey="value" fill={color} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+              ? <Bar name="Recorded" dataKey="value" fill={color} radius={[3, 3, 0, 0]} isAnimationActive={false}
+                  onClick={(_, index) => setSelected(data[index]?.id)} />
               : <Line name="Recorded" type="linear" dataKey="value" stroke={color} strokeWidth={2}
-                  dot={{ r: 2 }} isAnimationActive={false} />}
+                  activeDot={false} dot={({ cx, cy, index, value }) => typeof value === 'number'
+                    ? <circle key={index} cx={cx} cy={cy} r={5} fill={color} onClick={() => setSelected(data[index]?.id)} />
+                    : <g key={index} />} isAnimationActive={false} />}
             {rolling && <Line name="Rolling daily average" dataKey="rolling" stroke="var(--accent)"
               strokeDasharray="4 4" dot={false} isAnimationActive={false} />}
           </ComposedChart>
@@ -54,6 +55,7 @@ export function TrendChart({ buckets, granularity, color, bars, valueLabel, roll
       <label className="analytics-inline">Inspect interval
         <select value={bucket?.start.getTime() ?? ''} onChange={(event) => setSelected(event.target.value ? Number(event.target.value) : undefined)}>
           <option value="">Choose an interval</option>
+          {bucket?.value === null && <option value={bucket.start.getTime()}>{exactLabel(bucket.start.getTime())}</option>}
           {recorded.map(({ start }) => <option key={start.getTime()} value={start.getTime()}>{exactLabel(start.getTime())}</option>)}
         </select>
       </label>

@@ -78,7 +78,7 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
       const shortcut = matches[0] ?? inferred
       const primary = entry.activityFieldId ? entry.activityFieldId === id : matches.length || Object.keys(entry.values).length === 1
       const kind = primary && kinds.includes(source) ? source
-        : inferred?.actionId ?? (field?.type === 'boolean' ? 'completion'
+        : inferred?.actionId ?? (typeof raw === 'boolean' ? 'completion'
           : typeof raw === 'number' ? 'measurement' : 'text')
       if (!kinds.includes(kind)) continue
       const unit = entry.units?.[id] ?? (matching.length === 1 ? shortcut?.unit : undefined) ?? ''

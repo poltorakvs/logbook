@@ -86,3 +86,34 @@ test('fall-back hours are separate buckets and a daylight saving day uses elapse
     else process.env.TZ = oldZone
   }
 })
+
+test('local analytics refresh after entry creation, correction and deletion', { timeout: 5000 }, async (context) => {
+  await import('fake-indexeddb/auto')
+  const { liveQuery } = await import('dexie')
+  const { openDatabase } = await import('../src/storage/database.ts')
+  const { createEntryRepository } = await import('../src/storage/repository.ts')
+  const db = openDatabase(crypto.randomUUID())
+  context.after(() => db.delete())
+  const repository = createEntryRepository(db)
+  const selected = range(date(1), date(4))
+  const draft = { categoryId: 'gym', date: '2024-02-02', title: 'Measurement', notes: '', values: { weight: 0 } }
+  let next = Promise.withResolvers()
+  const subscription = liveQuery(async () => {
+    const [metric] = resolveMetrics(await repository.list(), [], [])
+    return metric ? summarize(metric, selected).total : null
+  }).subscribe({ next: (value) => next.resolve(value), error: (error) => next.reject(error) })
+  try {
+    assert.equal(await next.promise, null)
+    next = Promise.withResolvers()
+    const saved = await repository.save(draft)
+    assert.equal(await next.promise, 0)
+    next = Promise.withResolvers()
+    await repository.save({ ...draft, values: { weight: 7 } }, saved.id)
+    assert.equal(await next.promise, 7)
+    next = Promise.withResolvers()
+    await repository.remove(saved.id)
+    assert.equal(await next.promise, null)
+  } finally {
+    subscription.unsubscribe()
+  }
+})

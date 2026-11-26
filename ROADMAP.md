@@ -15,11 +15,11 @@
 - [x] Stage 5 — Timer. Start, pause, resume, and discard a persistent session. Edit title and notes while timing, review the duration and category fields before saving, and see the active session across pages. Finishing writes one entry on the session’s local start date, with paused time excluded.
   - [x] Edit running, paused, and finished timer details. Settings includes timer history and recent activity filters for any combination of activity types and an inclusive local date range.
   - [x] Run multiple timers in parallel, including in the same category. Each session has independent controls and persists across reloads.
-- [ ] Stage 6 — Core Analytics.
+- [x] Stage 6 — Core Analytics.
   - [x] 6A — Local aggregation, calendar ranges, missing values and explicit zero, unit compatibility, and active timer intervals.
   - [x] 6B — Hierarchical tracker navigation, period controls, and counter and timer summaries and charts.
   - [x] 6C — Category breakdown, rolling averages, period comparisons, and basic analytics for other tracker types.
-  - [ ] 6D — Mobile layout, usability, and verification.
+  - [x] 6D — Mobile layout and verification. Checked the production preview at 400 px in Chrome and switched periods with the loaded app offline. A physical iPhone test and offline reload remain part of Stage 8.
   - Deferred analytics:
     - [ ] Custom dashboards and widgets, multiple saved dashboards, and dashboard template import/export.
     - [ ] Calculated metrics and formulas, cross-tracker comparisons, and correlation analysis.

@@ -16,7 +16,7 @@ function duration(minutes: number) {
   const hours = Math.floor(seconds / 3600)
   const wholeMinutes = Math.floor(seconds / 60) % 60
   return [hours ? hours + 'h' : '', wholeMinutes ? wholeMinutes + 'm' : '',
-    !hours && seconds % 60 ? seconds % 60 + 's' : ''].filter(Boolean).join(' ') || '0m'
+    seconds % 60 ? seconds % 60 + 's' : ''].filter(Boolean).join(' ') || '0m'
 }
 
 function valueFormatter(metric: Metric) {
@@ -48,6 +48,7 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
   const [metricId, setMetric] = useState('')
   const [granularityOverride, setGranularity] = useState<Granularity>()
   const [rollingDays, setRollingDays] = useState(0)
+  const [, refreshClock] = useState(0)
   const categories = useCategories()
   const stored = useLiveQuery(async () => {
     try {
@@ -65,6 +66,15 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
       // Preferences are optional when browser storage is unavailable.
     }
   }, [categoryId, period, anchor, from, to])
+  useEffect(() => {
+    const update = () => refreshClock((tick) => tick + 1)
+    const clock = window.setInterval(update, 60_000)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      window.clearInterval(clock)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [])
 
   const category = categories?.find(({ id }) => id === categoryId)
   const selectedId = category?.id ?? ''
@@ -107,6 +117,15 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
   function selectCategory(id: string) {
     setCategory(id)
     setMetric('')
+  }
+
+  function shiftPeriod(direction: number) {
+    if (period === 'Custom' && range) {
+      setFrom(localDate(addDays(range.start, days * direction)))
+      setTo(localDate(addDays(range.end, days * direction - 1)))
+    } else {
+      setAnchor(moveAnchor(period, anchor, direction))
+    }
   }
 
   const cards: [string, string][] = !metric || !summary ? [] : metric.kind === 'timer' ? [
@@ -157,12 +176,14 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
           <label>To<input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
         </div>}
         <div className="analytics-date">
-          {period !== 'Custom' && period !== 'All time' && <button className="today-button timer-icon"
-            aria-label="Previous period" onClick={() => setAnchor(moveAnchor(period, anchor, -1))}><ChevronLeft size={18} /></button>}
+          {period !== 'All time' && <button className="today-button timer-icon" disabled={!range}
+            aria-label="Previous period" onClick={() => shiftPeriod(-1)}><ChevronLeft size={18} aria-hidden="true" /></button>}
           <strong aria-live="polite">{dateLabel ?? 'Choose a valid date range'}</strong>
-          {period !== 'Custom' && period !== 'All time' && <button className="today-button timer-icon"
-            aria-label="Next period" onClick={() => setAnchor(moveAnchor(period, anchor, 1))}><ChevronRight size={18} /></button>}
+          {period !== 'All time' && <button className="today-button timer-icon" disabled={!range}
+            aria-label="Next period" onClick={() => shiftPeriod(1)}><ChevronRight size={18} aria-hidden="true" /></button>}
         </div>
+        {period !== 'All time' && period !== 'Custom' && range && (now < range.start || now >= range.end) &&
+          <button className="today-button analytics-current" onClick={() => setAnchor(now)}>Jump to current period</button>}
         {metrics.length > 1 && <label className="analytics-inline">Tracker or field
           <select value={metric?.id ?? ''} onChange={(event) => setMetric(event.target.value)}>
             {metrics.map((item) => <option key={item.id} value={item.id}>{item.label} · {item.kind}{item.unit && item.kind !== 'timer' ? ' · ' + item.unit : ''}</option>)}
