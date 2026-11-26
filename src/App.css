@@ -407,3 +407,12 @@ a.settings-row:hover { background: var(--surface); }
 .analytics-chart-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .analytics-chart { width: 100%; min-width: 0; height: 240px; }
 .analytics-interval { margin-top: 10px; }
+.analytics-details summary { min-height: 44px; padding-block: 10px; cursor: pointer; font-weight: 650; }
+.analytics-details dl { display: grid; gap: 8px; padding-block: 8px; }
+.analytics-details dl > div { display: flex; justify-content: space-between; gap: 10px; }
+.analytics-details dd { text-align: end; font-weight: 650; }
+.analytics-details h3 { margin-top: 12px; }
+.analytics-breakdown { display: grid; gap: 10px; margin-block: 8px; }
+.analytics-breakdown li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+.analytics-breakdown-track { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.analytics-breakdown-track > div { height: 100%; border-radius: inherit; }

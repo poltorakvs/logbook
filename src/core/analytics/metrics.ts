@@ -11,6 +11,7 @@ export interface Metric {
   kind: Kind
   label: string
   unit: string
+  additive: boolean
   observations: Observation[]
 }
 export interface Observation {
@@ -42,9 +43,9 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
   const shortcutsByCategory = groupBy(shortcuts, ({ categoryId }) => categoryId)
   const kinds = ['counter', 'measurement', 'intensity', 'completion', 'text']
 
-  function metric(kind: Kind, field: string, label: string, unit = '') {
-    const id = JSON.stringify([kind, field, unit])
-    if (!metrics.has(id)) metrics.set(id, { id, kind, label, unit, observations: [] })
+  function metric(kind: Kind, field: string, label: string, unit = '', additive = false) {
+    const id = JSON.stringify([kind, field, unit, additive])
+    if (!metrics.has(id)) metrics.set(id, { id, kind, label, unit, additive, observations: [] })
     return metrics.get(id)!
   }
 
@@ -75,7 +76,8 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
       const legacyKind = new Set(matching.map(({ actionId }) => actionId))
       const inferred = source === 'unclassified' && legacyKind.size === 1 ? matching[0] : undefined
       const shortcut = matches[0] ?? inferred
-      const kind = (matches.length || (kinds.includes(source) && Object.keys(entry.values).length === 1)) ? source
+      const primary = entry.activityFieldId ? entry.activityFieldId === id : matches.length || Object.keys(entry.values).length === 1
+      const kind = primary && kinds.includes(source) ? source
         : inferred?.actionId ?? (field?.type === 'boolean' ? 'completion'
           : typeof raw === 'number' ? 'measurement' : 'text')
       if (!kinds.includes(kind)) continue
@@ -84,7 +86,8 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
         : kind === 'text' ? 1 : typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined
       if (value === undefined) continue
       classified = true
-      metric(kind as Kind, id, field?.name ?? shortcut?.name ?? id, unit).observations.push({ entry, value, at })
+      metric(kind as Kind, id, field?.name ?? shortcut?.name ?? id, unit,
+        kind === 'measurement' && field?.additive === true).observations.push({ entry, value, at })
     }
     if (!classified) metric('text', '', 'Entries').observations.push({ entry, value: 1, at })
   }
@@ -93,11 +96,12 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
     if (!kinds.includes(shortcut.actionId)) continue
     const field = categoryById.get(shortcut.categoryId)?.fields?.find(({ id }) => id === shortcut.fieldId)
     const unit = field?.type === 'duration' ? 'min' : field?.unit ?? shortcut.unit
-    metric(shortcut.actionId as Kind, shortcut.fieldId, field?.name ?? shortcut.name, unit)
+    metric(shortcut.actionId as Kind, shortcut.fieldId, field?.name ?? shortcut.name, unit,
+      shortcut.actionId === 'measurement' && field?.additive === true)
   }
   const priority = ['counter', 'timer', 'measurement', 'intensity', 'completion', 'text']
-  return [...metrics.values()].sort((a, b) => priority.indexOf(a.kind) - priority.indexOf(b.kind) ||
-    Number(Boolean(b.observations.length)) - Number(Boolean(a.observations.length)))
+  return [...metrics.values()].sort((a, b) => Number(Boolean(b.observations.length)) - Number(Boolean(a.observations.length)) ||
+    priority.indexOf(a.kind) - priority.indexOf(b.kind))
 }
 
 export function observationsIn(observations: Observation[], range: Range) {
@@ -171,7 +175,7 @@ export function summarize(metric: Metric, range: Range) {
   const values = points.map(({ value }) => value)
   const latest = points.reduce<Observation | undefined>((previous, point) => !previous || point.at > previous.at ? point : previous, undefined)
   return {
-    total, days, weeks, months, observedDays: daily.length, count: points.length, sessions: sessions.length,
+    total, sum: points.length ? sum(points) : null, days, weeks, months, observedDays: daily.length, count: points.length, sessions: sessions.length,
     dailyAverage: total !== null && days ? total / days : null,
     observedAverage: total !== null && daily.length ? total / daily.length : null,
     highDay: maximum(daily), lowDay: minimum(daily),

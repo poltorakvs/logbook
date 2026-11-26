@@ -12,6 +12,7 @@ export interface CustomField {
   type: keyof typeof fieldTypes
   unit?: string
   required?: boolean
+  additive?: boolean
   options?: string[]
 }
 

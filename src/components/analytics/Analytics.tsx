@@ -1,12 +1,13 @@
 ﻿import { useEffect, useMemo, useState } from 'react'
-import { addDays, differenceInCalendarDays, format, startOfDay } from 'date-fns'
+import { addDays, differenceInCalendarDays, format } from 'date-fns'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { entryRepository } from '../../storage/repository'
 import { useCategories } from '../calendar/useCategories'
-import { dateFromInput, defaultGranularity, localDate, moveAnchor, periods, rangeFor, type Granularity, type Period } from '../../core/analytics/ranges'
-import { bucketSeries, resolveMetrics, summarize, type Metric } from '../../core/analytics/metrics'
+import { comparisonRanges, dateFromInput, defaultGranularity, localDate, moveAnchor, periods, rangeFor, type Granularity, type Period } from '../../core/analytics/ranges'
+import { bucketSeries, periodChange, resolveMetrics, rollingAverages, summarize, type Metric } from '../../core/analytics/metrics'
 import { TrendChart } from './TrendChart'
+import { SecondaryStats } from './SecondaryStats'
 
 const preferenceKey = 'logbook.analytics'
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
@@ -46,6 +47,7 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
   const [to, setTo] = useState(preferences.to)
   const [metricId, setMetric] = useState('')
   const [granularityOverride, setGranularity] = useState<Granularity>()
+  const [rollingDays, setRollingDays] = useState(0)
   const categories = useCategories()
   const stored = useLiveQuery(async () => {
     try {
@@ -86,10 +88,15 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
   ]
   const granularity = granularityOverride && granularities.includes(granularityOverride)
     ? granularityOverride : range ? defaultGranularity(period, range) : 'Day'
-  const today = startOfDay(now)
   const summaryRange = range && range.start < now ? { start: range.start, end: new Date(Math.min(+range.end, +now)) } : range
   const summary = metric && summaryRange ? summarize(metric, summaryRange) : undefined
   const buckets = metric && range ? bucketSeries(metric, range, granularity) : []
+  const comparable = metric?.kind === 'counter' || metric?.kind === 'timer'
+  const comparison = comparable && range ? comparisonRanges(period, range, now) : undefined
+  const change = metric && comparison ? periodChange(metric, comparison.current, comparison.previous) : undefined
+  const changeLabel = change?.percent == null ? '—' : (change.percent > 0 ? '+' : '') + number.format(change.percent) + '%'
+  const rolling = metric?.kind === 'counter' && range && granularity === 'Day' && rollingDays
+    ? rollingAverages(metric, range, rollingDays) : undefined
   const formatter = metric ? valueFormatter(metric) : number.format
   const value = (n: number | null | undefined) => n == null ? '—' : formatter(n)
   const children = categories?.filter(({ parentId }) => parentId === (category?.id ?? null)) ?? []
@@ -107,8 +114,16 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
     ['Sessions', number.format(summary.sessions)], ['Average session', value(summary.averageSession)],
   ] : metric.kind === 'counter' ? [
     ['Recorded total', value(summary.total)], ['Daily average', value(summary.dailyAverage)],
-    ['Highest daily total', value(summary.highDay)], ['Today', value(summarize(metric, { start: today, end: now }).total)],
-  ] : [['Observations', number.format(summary.count)]]
+    ['Highest daily total', value(summary.highDay)], ['Change vs. previous', changeLabel],
+  ] : metric.kind === 'measurement' || metric.kind === 'intensity' ? [
+    ['Latest value', value(summary.latest?.value)], ['Average', value(summary.total)],
+    ['Minimum', value(summary.min)], ['Maximum', value(summary.max)],
+    ...(metric.additive ? [['Total', value(summary.sum)] as [string, string]] : []),
+  ] : metric.kind === 'completion' ? [
+    ['Completed', summary.count ? value(summary.total) : '0'],
+    ['Completion rate', summary.count && summary.total !== null ? number.format(summary.total / summary.count * 100) + '%' : '—'],
+    ['Recorded responses', number.format(summary.count)],
+  ] : [['Entry count', number.format(summary.count)]]
 
   return (
     <main className="content analytics">
@@ -173,8 +188,28 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
             </label>
           </div>
           <TrendChart key={metric.id} buckets={buckets} granularity={granularity} color={category?.color ?? '#a5b4fc'}
-            valueLabel={formatter} bars={metric.kind !== 'intensity' && metric.kind !== 'measurement'} />
+            valueLabel={formatter} bars={metric.kind !== 'intensity' && metric.kind !== 'measurement'} rolling={rolling} />
         </section>
+        {metric.kind === 'counter' && granularity === 'Day' && <section className="analytics-card">
+          <label className="analytics-inline">Rolling daily average
+            <select value={rollingDays} onChange={(event) => setRollingDays(Number(event.target.value))}>
+              <option value={0}>Off</option><option value={7}>7 days</option><option value={30}>30 days</option>
+            </select>
+          </label>
+          {rolling && <p className="analytics-note">Recorded quantity per calendar day over the trailing {rollingDays} days, starting at the first observation.</p>}
+        </section>}
+        {comparison && <details className="analytics-card analytics-details">
+          <summary>Previous period comparison</summary>
+          <dl>
+            <div><dt>Selected period</dt><dd>{value(change?.now)}</dd></div>
+            <div><dt>Previous period</dt><dd>{value(change?.before)}</dd></div>
+            <div><dt>Change</dt><dd>{changeLabel}</dd></div>
+          </dl>
+          {range.end > now && <p className="analytics-note">In-progress periods are compared over matching elapsed calendar time.</p>}
+          {change?.percent == null && <p className="analytics-note">Percentage change requires observations in both periods and a nonzero previous total.</p>}
+        </details>}
+        {summaryRange && <SecondaryStats metric={metric} range={summaryRange} now={now}
+          summary={summary} value={value} categories={categories ?? []} category={category} />}
       </>}
     </main>
   )

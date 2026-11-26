@@ -52,3 +52,37 @@ test('calendar comparison aligns elapsed days and local time and respects leap m
   assert.equal(format(comparison.previous.end, 'yyyy-MM-dd HH:mm'), '2024-01-03 15:00')
   assert.equal(comparison.current.end, now)
 })
+
+test('different subcategories combine a compatible counter once per observation', () => {
+  const values = [
+    entry('a', date(2, 8), 2),
+    { ...entry('b', date(2, 10), 3), categoryId: 'sibling' },
+    { ...entry('c', date(2, 12), 4), categoryId: 'parent' },
+  ]
+  const [combined] = resolveMetrics(values, [], [])
+  const [child] = resolveMetrics(values.filter(({ categoryId }) => categoryId === 'child'), [], [])
+  const selected = range(date(2), date(3))
+  assert.equal(summarize(combined, selected).total, 9)
+  assert.equal(summarize(child, selected).total, 2)
+  assert.deepEqual(rollingAverages(combined, range(date(2), date(4)), 30), [9, 4.5])
+})
+
+test('fall-back hours are separate buckets and a daylight saving day uses elapsed time', () => {
+  const oldZone = process.env.TZ
+  process.env.TZ = 'America/New_York'
+  try {
+    const start = new Date(2024, 10, 3)
+    const end = new Date(2024, 10, 4)
+    const [metric] = resolveMetrics([{
+      ...entry('dst', start, 0), activityType: 'timer', values: { [durationFieldId]: 1500 },
+      activeIntervals: [{ start: +start, end: +end }],
+    }], [], [])
+    const buckets = bucketSeries(metric, range(start, end), 'Hour')
+    assert.equal(buckets.length, 25)
+    assert.deepEqual(buckets.filter(({ start }) => start.getHours() === 1).map(({ value }) => value), [60, 60])
+    assert.equal(summarize(metric, range(start, end)).total, 1500)
+  } finally {
+    if (oldZone === undefined) delete process.env.TZ
+    else process.env.TZ = oldZone
+  }
+})

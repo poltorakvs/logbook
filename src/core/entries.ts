@@ -17,6 +17,7 @@ export interface EntryDraft {
 export interface Entry extends EntryDraft {
   id: string
   activityType?: string
+  activityFieldId?: string
   activeIntervals?: ActiveInterval[]
   timestamp: number
   createdAt: number
@@ -61,6 +62,7 @@ export function saveEntryDraft(draft: EntryDraft, existing?: Entry, now = new Da
     title,
     id: existing?.id ?? newEntryId(),
     activityType: existing?.activityType ?? (existing ? undefined : 'entry'),
+    ...(existing?.activityFieldId ? { activityFieldId: existing.activityFieldId } : {}),
     ...(existing?.date === draft.date && existing.timestamp === timestamp && existing.activeIntervals
       ? { activeIntervals: existing.activeIntervals } : {}),
     timestamp,

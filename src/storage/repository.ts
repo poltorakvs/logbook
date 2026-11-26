@@ -157,9 +157,9 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
         date: format(now, 'yyyy-MM-dd'),
         notes: '',
         values,
-        units: unit ? { [shortcut.fieldId]: unit } : undefined,
+        units: { [shortcut.fieldId]: unit ?? '' },
       }, undefined, now)
-      const entry = { ...draft, activityType: shortcut.actionId }
+      const entry = { ...draft, activityType: shortcut.actionId, activityFieldId: shortcut.fieldId }
       await db.entries.add(entry)
       return entry
     },

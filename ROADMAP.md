@@ -18,7 +18,7 @@
 - [ ] Stage 6 — Core Analytics.
   - [x] 6A — Local aggregation, calendar ranges, missing values and explicit zero, unit compatibility, and active timer intervals.
   - [x] 6B — Hierarchical tracker navigation, period controls, and counter and timer summaries and charts.
-  - [ ] 6C — Category breakdown, rolling averages, period comparisons, and basic analytics for other tracker types.
+  - [x] 6C — Category breakdown, rolling averages, period comparisons, and basic analytics for other tracker types.
   - [ ] 6D — Mobile layout, usability, and verification.
   - Deferred analytics:
     - [ ] Custom dashboards and widgets, multiple saved dashboards, and dashboard template import/export.
