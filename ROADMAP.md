@@ -15,7 +15,18 @@
 - [x] Stage 5 — Timer. Start, pause, resume, and discard a persistent session. Edit title and notes while timing, review the duration and category fields before saving, and see the active session across pages. Finishing writes one entry on the session’s local start date, with paused time excluded.
   - [x] Edit running, paused, and finished timer details. Settings includes timer history and recent activity filters for any combination of activity types and an inclusive local date range.
   - [x] Run multiple timers in parallel, including in the same category. Each session has independent controls and persists across reloads.
-- [ ] Stage 6 — Analytics. Show local charts and statistics over configurable periods. Test aggregation for missing values, explicit zero, incompatible units, and calendar boundaries.
+- [ ] Stage 6 — Core Analytics.
+  - [x] 6A — Local aggregation, calendar ranges, missing values and explicit zero, unit compatibility, and active timer intervals.
+  - [ ] 6B — Hierarchical tracker navigation, period controls, and counter and timer summaries and charts.
+  - [ ] 6C — Category breakdown, rolling averages, period comparisons, and basic analytics for other tracker types.
+  - [ ] 6D — Mobile layout, usability, and verification.
+  - Deferred analytics:
+    - [ ] Custom dashboards and widgets, multiple saved dashboards, and dashboard template import/export.
+    - [ ] Calculated metrics and formulas, cross-tracker comparisons, and correlation analysis.
+    - [ ] Reduction baselines, goals, limits, historical targets, and estimated expenditure and savings.
+    - [ ] Calendar heatmaps, advanced hourly and weekday heatmaps, session duration histograms, standard deviation, and detailed distributions.
+    - [ ] Advanced streaks, tracking schedules and coverage management, and advanced intensity, measurement, and completion analytics.
+    - [ ] Analytics CSV and chart image export.
 - [ ] Stage 7 — Backups. Export and import versioned JSON. A full export round-trips, invalid imports leave stored data intact, and merge and replace are explicit.
 - [ ] Stage 8 — PWA. Install on iPhone, load and log offline after installation, and verify updates preserve data.
 - [ ] Stage 9 — Release polish. Verify keyboard and touch flows, review performance and security, and document setup and backups.

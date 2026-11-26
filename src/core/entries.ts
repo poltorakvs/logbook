@@ -1,6 +1,7 @@
 ﻿import { format, isValid, parseISO } from 'date-fns'
 
 export type FieldValue = string | number | boolean | string[]
+export interface ActiveInterval { start: number; end: number }
 
 export interface EntryDraft {
   categoryId: string
@@ -16,6 +17,7 @@ export interface EntryDraft {
 export interface Entry extends EntryDraft {
   id: string
   activityType?: string
+  activeIntervals?: ActiveInterval[]
   timestamp: number
   createdAt: number
   updatedAt: number
@@ -59,6 +61,8 @@ export function saveEntryDraft(draft: EntryDraft, existing?: Entry, now = new Da
     title,
     id: existing?.id ?? newEntryId(),
     activityType: existing?.activityType ?? (existing ? undefined : 'entry'),
+    ...(existing?.date === draft.date && existing.timestamp === timestamp && existing.activeIntervals
+      ? { activeIntervals: existing.activeIntervals } : {}),
     timestamp,
     createdAt: existing?.createdAt ?? now.getTime(),
     updatedAt: now.getTime(),

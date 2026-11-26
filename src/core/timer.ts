@@ -1,5 +1,6 @@
 import { format } from 'date-fns'
 import { durationFieldId, newEntryId, type Entry, type FieldValue } from './entries.ts'
+import type { ActiveInterval } from './entries.ts'
 
 export interface TimerDetails {
   title: string
@@ -13,6 +14,7 @@ export interface ActiveTimer extends TimerDetails {
   startedAt: number
   accumulatedMs: number
   resumedAt: number | null
+  activeIntervals?: ActiveInterval[]
 }
 
 export type TimerChange =
@@ -28,6 +30,7 @@ export function startTimer(categoryId: string, details: TimerDetails, now: numbe
     startedAt: now,
     accumulatedMs: 0,
     resumedAt: now,
+    activeIntervals: [],
   }
 }
 
@@ -41,6 +44,8 @@ export function changeTimer(timer: ActiveTimer, change: TimerChange, now: number
     case 'pause': return {
       ...timer,
       accumulatedMs: elapsedTime(timer, now),
+      activeIntervals: timer.activeIntervals && timer.resumedAt !== null && now > timer.resumedAt
+        ? [...timer.activeIntervals, { start: timer.resumedAt, end: now }] : timer.activeIntervals,
       resumedAt: null,
     }
     case 'resume': return { ...timer, resumedAt: timer.resumedAt ?? now }
@@ -65,6 +70,7 @@ export function timerEntry(
     timestamp: timer.startedAt,
     startedAt: timer.startedAt,
     endedAt: Math.max(timer.startedAt, now),
+    ...(timer.activeIntervals?.length ? { activeIntervals: timer.activeIntervals } : {}),
     createdAt: now,
     updatedAt: now,
     values: { ...values, [durationFieldId]: durationSeconds === undefined ? timer.accumulatedMs / 60_000 : durationSeconds / 60 },
