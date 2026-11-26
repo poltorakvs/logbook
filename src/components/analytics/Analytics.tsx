@@ -1,0 +1,181 @@
+﻿import { useEffect, useMemo, useState } from 'react'
+import { addDays, differenceInCalendarDays, format, startOfDay } from 'date-fns'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { entryRepository } from '../../storage/repository'
+import { useCategories } from '../calendar/useCategories'
+import { dateFromInput, defaultGranularity, localDate, moveAnchor, periods, rangeFor, type Granularity, type Period } from '../../core/analytics/ranges'
+import { bucketSeries, resolveMetrics, summarize, type Metric } from '../../core/analytics/metrics'
+import { TrendChart } from './TrendChart'
+
+const preferenceKey = 'logbook.analytics'
+const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
+function duration(minutes: number) {
+  const seconds = Math.round(Math.abs(minutes) * 60)
+  const hours = Math.floor(seconds / 3600)
+  const wholeMinutes = Math.floor(seconds / 60) % 60
+  return [hours ? hours + 'h' : '', wholeMinutes ? wholeMinutes + 'm' : '',
+    !hours && seconds % 60 ? seconds % 60 + 's' : ''].filter(Boolean).join(' ') || '0m'
+}
+
+function valueFormatter(metric: Metric) {
+  return (value: number) => metric.kind === 'timer' ? duration(value) : number.format(value) + (metric.unit ? ' ' + metric.unit : '')
+}
+
+function readPreferences() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(preferenceKey) ?? '{}')
+    return {
+      category: typeof stored.category === 'string' ? stored.category : '',
+      period: periods.includes(stored.period) ? stored.period as Period : 'Week' as Period,
+      anchor: typeof stored.anchor === 'string' ? dateFromInput(stored.anchor) : undefined,
+      from: typeof stored.from === 'string' ? stored.from : '',
+      to: typeof stored.to === 'string' ? stored.to : '',
+    }
+  } catch {
+    return { category: '', period: 'Week' as Period, anchor: undefined, from: '', to: '' }
+  }
+}
+
+export function Analytics({ initialCategory }: { initialCategory?: string }) {
+  const [preferences] = useState(readPreferences)
+  const [categoryId, setCategory] = useState(initialCategory ?? preferences.category)
+  const [period, setPeriod] = useState<Period>(preferences.period)
+  const [anchor, setAnchor] = useState(() => preferences.anchor ?? new Date())
+  const [from, setFrom] = useState(preferences.from)
+  const [to, setTo] = useState(preferences.to)
+  const [metricId, setMetric] = useState('')
+  const [granularityOverride, setGranularity] = useState<Granularity>()
+  const categories = useCategories()
+  const stored = useLiveQuery(async () => {
+    try {
+      const [entries, shortcuts] = await Promise.all([entryRepository.list(), entryRepository.shortcuts()])
+      return { entries, shortcuts }
+    } catch {
+      return null
+    }
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(preferenceKey, JSON.stringify({ category: categoryId, period, anchor: localDate(anchor), from, to }))
+    } catch {
+      // Preferences are optional when browser storage is unavailable.
+    }
+  }, [categoryId, period, anchor, from, to])
+
+  const category = categories?.find(({ id }) => id === categoryId)
+  const selectedId = category?.id ?? ''
+  const metrics = useMemo(() => {
+    if (!categories || !stored) return []
+    const ids = new Set(categories.filter(({ lineage }) => !selectedId || lineage.includes(selectedId)).map(({ id }) => id))
+    return resolveMetrics(stored.entries.filter(({ categoryId }) => !selectedId || ids.has(categoryId)), categories,
+      stored.shortcuts.filter(({ categoryId }) => !selectedId || ids.has(categoryId)))
+  }, [categories, stored, selectedId])
+  const metric = metrics.find(({ id }) => id === metricId) ?? metrics[0]
+  const now = new Date()
+  const bounds = metric?.observations.reduce((bounds, point) => ({
+    first: Math.min(bounds.first, point.at), last: Math.max(bounds.last, point.end === undefined ? point.at : point.end - 1),
+  }), { first: Infinity, last: -Infinity })
+  const range = rangeFor(period, anchor, Number.isFinite(bounds?.first) ? new Date(bounds!.first) : now,
+    Number.isFinite(bounds?.last) ? new Date(bounds!.last) : now, from, to)
+  const days = range ? differenceInCalendarDays(range.end, range.start) : 0
+  const granularities: Granularity[] = [
+    ...(days <= 7 ? ['Hour' as const] : []), ...(days <= 400 ? ['Day' as const] : []),
+    ...(days <= 365 * 5 ? ['Week' as const] : []), 'Month', ...(days > 365 * 5 ? ['Year' as const] : []),
+  ]
+  const granularity = granularityOverride && granularities.includes(granularityOverride)
+    ? granularityOverride : range ? defaultGranularity(period, range) : 'Day'
+  const today = startOfDay(now)
+  const summaryRange = range && range.start < now ? { start: range.start, end: new Date(Math.min(+range.end, +now)) } : range
+  const summary = metric && summaryRange ? summarize(metric, summaryRange) : undefined
+  const buckets = metric && range ? bucketSeries(metric, range, granularity) : []
+  const formatter = metric ? valueFormatter(metric) : number.format
+  const value = (n: number | null | undefined) => n == null ? '—' : formatter(n)
+  const children = categories?.filter(({ parentId }) => parentId === (category?.id ?? null)) ?? []
+  const byParent = category?.parentId ?? ''
+  const dateLabel = range && (days === 1 ? format(range.start, 'EEE, MMM d, yyyy')
+    : format(range.start, 'MMM d, yyyy') + ' – ' + format(addDays(range.end, -1), 'MMM d, yyyy'))
+
+  function selectCategory(id: string) {
+    setCategory(id)
+    setMetric('')
+  }
+
+  const cards: [string, string][] = !metric || !summary ? [] : metric.kind === 'timer' ? [
+    ['Total duration', value(summary.total)], ['Daily average', value(summary.dailyAverage)],
+    ['Sessions', number.format(summary.sessions)], ['Average session', value(summary.averageSession)],
+  ] : metric.kind === 'counter' ? [
+    ['Recorded total', value(summary.total)], ['Daily average', value(summary.dailyAverage)],
+    ['Highest daily total', value(summary.highDay)], ['Today', value(summarize(metric, { start: today, end: now }).total)],
+  ] : [['Observations', number.format(summary.count)]]
+
+  return (
+    <main className="content analytics">
+      <header className="page-header"><div><p className="brand">Logbook</p><h1>Analytics</h1></div></header>
+      <section className="analytics-card analytics-filters" aria-label="Analytics filters">
+        <label className="analytics-inline">Category
+          <select value={selectedId} onChange={(event) => selectCategory(event.target.value)} disabled={!categories}>
+            <option value="">All categories</option>
+            {categories?.map((item) => <option key={item.id} value={item.id}>{item.path.join(' / ')}</option>)}
+          </select>
+        </label>
+        {(category || children.length > 0) && <div className="analytics-branches">
+          {category && <button className="today-button" onClick={() => selectCategory(byParent)}>Up one level</button>}
+          {children.map((child) => <button key={child.id} className="today-button" onClick={() => selectCategory(child.id)}
+            style={{ borderColor: child.color }}>{child.name}</button>)}
+        </div>}
+        <div className="analytics-periods" role="group" aria-label="Period">
+          {periods.map((item) => (
+            <button key={item} className="today-button" aria-pressed={item === period} onClick={() => {
+              setPeriod(item)
+              setGranularity(undefined)
+              if (item === 'Custom' && range) {
+                if (!from) setFrom(localDate(range.start))
+                if (!to) setTo(localDate(addDays(range.end, -1)))
+              }
+            }}>{item}</button>
+          ))}
+        </div>
+        {period === 'Custom' && <div className="activity-filter-dates">
+          <label>From<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
+          <label>To<input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
+        </div>}
+        <div className="analytics-date">
+          {period !== 'Custom' && period !== 'All time' && <button className="today-button timer-icon"
+            aria-label="Previous period" onClick={() => setAnchor(moveAnchor(period, anchor, -1))}><ChevronLeft size={18} /></button>}
+          <strong aria-live="polite">{dateLabel ?? 'Choose a valid date range'}</strong>
+          {period !== 'Custom' && period !== 'All time' && <button className="today-button timer-icon"
+            aria-label="Next period" onClick={() => setAnchor(moveAnchor(period, anchor, 1))}><ChevronRight size={18} /></button>}
+        </div>
+        {metrics.length > 1 && <label className="analytics-inline">Tracker or field
+          <select value={metric?.id ?? ''} onChange={(event) => setMetric(event.target.value)}>
+            {metrics.map((item) => <option key={item.id} value={item.id}>{item.label} · {item.kind}{item.unit && item.kind !== 'timer' ? ' · ' + item.unit : ''}</option>)}
+          </select>
+        </label>}
+      </section>
+      {(stored === undefined || categories === undefined) && <p role="status">Loading analytics…</p>}
+      {(stored === null || categories === null) && <p role="alert">Could not load local analytics data.</p>}
+      {stored && categories && !metric && <p className="empty">No tracker observations for this category yet.</p>}
+      {metric && range && summary && <>
+        <div className="analytics-summary">
+          {cards.map(([label, value]) => <div className="analytics-card" key={label}><small>{label}</small><strong>{value}</strong></div>)}
+        </div>
+        {(metric.kind === 'counter' || metric.kind === 'timer') && summary.days > 0 &&
+          <p className="analytics-note">Daily average covers {summary.days} calendar days from the first recorded observation or the start of this range.</p>}
+        <section className="analytics-card">
+          <div className="analytics-chart-header">
+            <h2>{metric.label} trend</h2>
+            <label className="analytics-inline">Group by
+              <select value={granularity} onChange={(event) => setGranularity(event.target.value as Granularity)}>
+                {granularities.map((item) => <option key={item}>{item}</option>)}
+              </select>
+            </label>
+          </div>
+          <TrendChart key={metric.id} buckets={buckets} granularity={granularity} color={category?.color ?? '#a5b4fc'}
+            valueLabel={formatter} bars={metric.kind !== 'intensity' && metric.kind !== 'measurement'} />
+        </section>
+      </>}
+    </main>
+  )
+}

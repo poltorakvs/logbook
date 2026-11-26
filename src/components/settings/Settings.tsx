@@ -29,7 +29,7 @@ export function Settings({ page }: { page?: string }) {
             <input type="radio" name="theme" value="dark" defaultChecked />
           </label>
         </fieldset>
-      ) : <p className="empty">Analytics is planned for a later stage.</p>}
+      ) : <a className="today-button activity-link" href="#analytics">Open analytics</a>}
     </main>
   )
 

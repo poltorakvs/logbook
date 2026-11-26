@@ -1,5 +1,5 @@
 ﻿import { useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react'
+import { ArrowDown, ArrowUp, BarChart3, ChevronDown, ChevronRight } from 'lucide-react'
 import { newEntryId } from '../../core/entries'
 import { entryRepository } from '../../storage/repository'
 import type { CategoryOption } from './categories'
@@ -117,6 +117,9 @@ export function CategorySettings() {
                   {category.description && <small>{category.description}</small>}
                 </div>
                 <div className="category-row-actions">
+                  {!reordering && <a className="today-button activity-link category-expand"
+                    href={'#analytics/?category=' + encodeURIComponent(category.id)}
+                    aria-label={'Analytics for ' + category.name} title="Analytics"><BarChart3 size={18} aria-hidden="true" /></a>}
                   {hasChildren && (
                     <button className="today-button category-expand" type="button" aria-expanded={open}
                       aria-label={(open ? 'Collapse ' : 'Expand ') + category.name}

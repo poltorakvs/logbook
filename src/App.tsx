@@ -7,6 +7,7 @@ import { Settings } from './components/settings/Settings'
 import { QuickLog } from './components/quick-log/QuickLog'
 import { Timer } from './components/timer/Timer'
 import { TimerClock } from './components/timer/TimerClock'
+import { Analytics } from './components/analytics/Analytics'
 import { entryRepository } from './storage/repository'
 import './App.css'
 
@@ -22,8 +23,9 @@ export default function App() {
   }, [timerRetry])
   const timers = timerState?.timers
   const singleTimer = timers?.length === 1 ? timers[0] : undefined
-  const [sectionHash, settingsPage] = hash.split('/')
-  const section = currentSection(settingsPage !== undefined && sectionHash !== '#settings' ? '' : sectionHash)
+  const [sectionHash, subpage] = hash.split('/')
+  const section = currentSection(subpage !== undefined && !['#settings', '#analytics'].includes(sectionHash) ? '' : sectionHash)
+  const analyticsCategory = new URLSearchParams(subpage).get('category') ?? undefined
 
   useEffect(() => {
     function onHashChange() {
@@ -51,18 +53,11 @@ export default function App() {
       )}
       <div hidden={section.id !== 'calendar'}><Calendar /></div>
       {section.id === 'quick-log' && <QuickLog />}
-      {section.id === 'settings' && <Settings page={settingsPage} />}
+      {section.id === 'settings' && <Settings page={subpage} />}
       {section.id === 'timer' && (
         <Timer timers={timers} loadError={Boolean(timerState?.error)} onRetry={() => setTimerRetry((value) => value + 1)} />
       )}
-      {section.id === 'analytics' && (
-        <main className="content">
-          <header className="page-header">
-            <div><p className="brand">Logbook</p><h1>{section.label}</h1></div>
-          </header>
-          <p className="empty">{section.label} is planned for a later stage.</p>
-        </main>
-      )}
+      {section.id === 'analytics' && <Analytics key={subpage} initialCategory={analyticsCategory} />}
     </div>
   )
 }

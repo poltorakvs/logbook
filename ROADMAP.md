@@ -17,7 +17,7 @@
   - [x] Run multiple timers in parallel, including in the same category. Each session has independent controls and persists across reloads.
 - [ ] Stage 6 — Core Analytics.
   - [x] 6A — Local aggregation, calendar ranges, missing values and explicit zero, unit compatibility, and active timer intervals.
-  - [ ] 6B — Hierarchical tracker navigation, period controls, and counter and timer summaries and charts.
+  - [x] 6B — Hierarchical tracker navigation, period controls, and counter and timer summaries and charts.
   - [ ] 6C — Category breakdown, rolling averages, period comparisons, and basic analytics for other tracker types.
   - [ ] 6D — Mobile layout, usability, and verification.
   - Deferred analytics:
