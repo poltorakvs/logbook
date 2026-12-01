@@ -10,8 +10,11 @@ import { TrendChart } from './TrendChart'
 import { SecondaryStats } from './SecondaryStats'
 import { ratingText } from '../../core/ratings'
 import { SleepAnalytics } from './SleepAnalytics'
+import { TimeOverview } from './TimeOverview'
+import { TimeProjection } from './TimeProjection'
 
 const preferenceKey = 'logbook.analytics'
+const overviewId = 'time-overview'
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
 function duration(minutes: number) {
   const seconds = Math.round(Math.abs(minutes) * 60)
@@ -79,14 +82,16 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
   }, [])
 
   const category = categories?.find(({ id }) => id === categoryId)
-  const selectedId = category?.id ?? ''
+  const overview = categoryId === overviewId
+  const selectedId = overview ? overviewId : category?.id ?? ''
   const metrics = useMemo(() => {
     if (!categories || !stored) return []
-    const ids = new Set(categories.filter(({ lineage }) => !selectedId || lineage.includes(selectedId)).map(({ id }) => id))
-    return resolveMetrics(stored.entries.filter(({ categoryId }) => !selectedId || ids.has(categoryId)), categories,
-      stored.shortcuts.filter(({ categoryId }) => !selectedId || ids.has(categoryId)))
+    const scope = selectedId === overviewId ? '' : selectedId
+    const ids = new Set(categories.filter(({ lineage }) => !scope || lineage.includes(scope)).map(({ id }) => id))
+    return resolveMetrics(stored.entries.filter(({ categoryId }) => !scope || ids.has(categoryId)), categories,
+      stored.shortcuts.filter(({ categoryId }) => !scope || ids.has(categoryId)))
   }, [categories, stored, selectedId])
-  const metric = metrics.find(({ id }) => id === metricId) ?? metrics[0]
+  const metric = overview ? metrics.find(({ kind }) => kind === 'timer') : metrics.find(({ id }) => id === metricId) ?? metrics[0]
   const now = new Date()
   const bounds = metric?.observations.reduce((bounds, point) => ({
     first: Math.min(bounds.first, point.at), last: Math.max(bounds.last, point.end === undefined ? point.at : point.end - 1),
@@ -104,7 +109,7 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
   const summary = metric && summaryRange ? summarize(metric, summaryRange) : undefined
   const buckets = metric && range ? bucketSeries(metric, range, granularity) : []
   const comparable = metric?.kind === 'counter' || metric?.kind === 'timer'
-  const comparison = comparable && range ? comparisonRanges(period, range, now) : undefined
+  const comparison = (comparable || overview) && range ? comparisonRanges(period, range, now) : undefined
   const change = metric && comparison ? periodChange(metric, comparison.current, comparison.previous) : undefined
   const changeLabel = change?.percent == null ? '—' : (change.percent > 0 ? '+' : '') + number.format(change.percent) + '%'
   const rolling = comparable && metric && range && granularity === 'Day' && rollingDays
@@ -151,11 +156,12 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
       <section className="analytics-card analytics-filters" aria-label="Analytics filters">
         <label className="analytics-inline">Category
           <select value={selectedId} onChange={(event) => selectCategory(event.target.value)} disabled={!categories}>
+            <option value={overviewId}>Overview · time allocation</option>
             <option value="">All categories</option>
             {categories?.map((item) => <option key={item.id} value={item.id}>{item.path.join(' / ')}</option>)}
           </select>
         </label>
-        {(category || children.length > 0) && <div className="analytics-branches">
+        {!overview && (category || children.length > 0) && <div className="analytics-branches">
           {category && <button className="today-button" onClick={() => selectCategory(byParent)}>Up one level</button>}
           {children.map((child) => <button key={child.id} className="today-button" onClick={() => selectCategory(child.id)}
             style={{ borderColor: child.color }}>{child.name}</button>)}
@@ -185,7 +191,7 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
         </div>
         {period !== 'All time' && period !== 'Custom' && range && (now < range.start || now >= range.end) &&
           <button className="today-button analytics-current" onClick={() => setAnchor(now)}>Jump to current period</button>}
-        {metrics.length > 1 && <label className="analytics-inline">Tracker or field
+        {!overview && metrics.length > 1 && <label className="analytics-inline">Tracker or field
           <select value={metric?.id ?? ''} onChange={(event) => setMetric(event.target.value)}>
             {metrics.map((item) => <option key={item.id} value={item.id}>{item.label} · {item.kind}{item.unit && item.kind !== 'timer' ? ' · ' + item.unit : ''}</option>)}
           </select>
@@ -193,9 +199,12 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
       </section>
       {(stored === undefined || categories === undefined) && <p role="status">Loading analytics…</p>}
       {(stored === null || categories === null) && <p role="alert">Could not load local analytics data.</p>}
-      {stored && categories && !metric && <p className="empty">No tracker observations for this category yet.</p>}
+      {stored && categories && !overview && !metric && <p className="empty">No tracker observations for this category yet.</p>}
+      {overview && categories && stored && summaryRange && <TimeOverview metric={metric} categories={categories}
+        timerCategoryIds={stored.shortcuts.filter(({ actionId }) => actionId === 'timer').map(({ categoryId }) => categoryId)}
+        range={summaryRange} comparison={comparison} onCategory={selectCategory} />}
       {metric?.kind === 'sleep' && range && <SleepAnalytics metric={metric} range={range} color={category?.color ?? '#a5b4fc'} />}
-      {metric && metric.kind !== 'sleep' && range && summary && <>
+      {!overview && metric && metric.kind !== 'sleep' && range && summary && <>
         <div className="analytics-summary">
           {cards.map(([label, value]) => <div className="analytics-card" key={label}><small>{label}</small><strong>{value}</strong></div>)}
         </div>
@@ -234,6 +243,7 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
         </details>}
         {summaryRange && <SecondaryStats metric={metric} range={summaryRange} now={now}
           summary={summary} value={value} categories={categories ?? []} category={category} />}
+        {metric.kind === 'timer' && summaryRange && <TimeProjection metric={metric} range={summaryRange} now={now} />}
       </>}
     </main>
   )
