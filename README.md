@@ -179,3 +179,32 @@ unfinished sleep sessions and supported preferences. Timer timestamps are
 preserved, so a timer that was running at export continues to measure elapsed
 time when restored. Clearing browser data or changing the site address can make
 the original database inaccessible. Keep a backup file outside the browser.
+
+### Install and use offline
+
+Build with `npm ci` and `npm run build`. To test the production build on this
+computer, run `npm run preview` and open the localhost address it prints.
+Logbook registers its service worker in production on secure origins. Use
+HTTPS when opening it on an iPhone.
+
+For Cloudflare Pages, use `npm run build` as the build command and `dist` as
+the output directory, or upload the complete `dist` directory as a static
+deployment. The build includes a `_headers` file for Cloudflare Pages. If
+self-hosting, configure the equivalent response headers. Keep hashed files
+under `assets/` available during releases. Serve HTML, the manifest and
+`sw.js` with revalidation so clients can discover updates.
+[Cloudflare build configuration](https://developers.cloudflare.com/pages/configuration/build-configuration/) ·
+[Cloudflare response headers](https://developers.cloudflare.com/pages/configuration/headers/)
+
+On iPhone, open the HTTPS address in Safari, choose **Share → Add to Home
+Screen**, enable **Open as Web App** if shown, and tap **Add**. Open the Home
+Screen app while online and wait for **Settings → Install & offline** to say
+it is ready. Check the installation by reopening in Airplane Mode, logging
+an entry, and reopening again. If existing Safari records are absent from the
+Home Screen app, restore a backup there.
+[Apple installation guide](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios)
+
+When Logbook indicates that an update is ready, save open edits and close
+every Logbook window before reopening. Updates replace cached application
+files. The data stays in the browser database for that origin. Export a
+backup before changing the site address, and keep a copy outside the app.

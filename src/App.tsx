@@ -9,9 +9,11 @@ import { Timer } from './components/timer/Timer'
 import { TimerClock } from './components/timer/TimerClock'
 import { Analytics } from './components/analytics/Analytics'
 import { entryRepository } from './storage/repository'
+import { usePwaStatus } from './pwa'
 import './App.css'
 
 export default function App() {
+  const pwa = usePwaStatus()
   const [hash, setHash] = useState(() => window.location.hash)
   const [timerRetry, setTimerRetry] = useState(0)
   const timerState = useLiveQuery(async () => {
@@ -38,6 +40,10 @@ export default function App() {
   return (
     <div className="app">
       <Navigation active={section.id} />
+      {pwa === 'update' && <div className="pwa-update" role="status">
+        An update is ready. Save your changes, then close and reopen Logbook.
+        {' '}<a href="#settings/install">Update details</a>
+      </div>}
       {Boolean(timers?.length) && section.id !== 'timer' && (
         <div className="timer-banner">
           <a href="#timer">

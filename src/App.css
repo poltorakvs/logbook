@@ -496,3 +496,25 @@ a.settings-row:hover { background: var(--surface); }
 .backup-review button {
   justify-self: start;
 }
+
+.install-card,
+.pwa-update {
+  margin-block: 0.75rem;
+}
+
+.install-card {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+.pwa-update {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.pwa-update a {
+  text-decoration: underline;
+}

@@ -36,5 +36,9 @@
   - Deferred: correlations, calculated metrics, customizable dashboards, behavioural recommendations, complex goals, wearable and automatic sleep integrations, app usage tracking, detailed gym programming, native widgets, advanced notifications, sync and encrypted storage.
 - [x] Stage 7 — Backups. Export readable versioned JSON and review imports before choosing merge or confirmed replace. Restore entries, category definitions, shortcuts, active timers, unfinished sleep and preferences. Verified full round-trip, duplicate handling, category cycle rejection, write rollback, and empty restore across restart. All 31 automated tests, lint, type checks and production build passed. Checked the restore flow at 390 px in Chrome. iPhone Save to Files verification remains in Stage 8.
 - [ ] Stage 8 — PWA. Install on iPhone, load and log offline after installation, and verify updates preserve data.
+  - [x] Standalone manifest, app icons, production service worker, offline status and non-disruptive updates.
+  - [x] Prepare HTTPS static hosting configuration and document deploy, install and update steps.
+  - [x] Verify the production shell under the deployment CSP at 390 px in Chrome. An offline entry survived reload, a waiting update activated after the old window closed, and the updated shell and entry reopened offline. All 31 tests, lint, type checks and build passed.
+  - [ ] Deploy to the chosen HTTPS origin and verify on a physical iPhone, including Home Screen launch, Airplane Mode logging and reload, update recovery, and Save to Files.
 - [ ] Stage 9 — Release polish. Verify keyboard and touch flows, review performance and security, and document setup and backups.
   - [ ] Add a calendar layout switch for day and week views that shows timed entries as blocks on an iPhone-style hourly grid.

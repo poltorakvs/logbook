@@ -5,12 +5,15 @@ import { RecentActivity } from './RecentActivity'
 import { SettingsBack } from './SettingsBack'
 import { Backups } from './Backups'
 import { Download } from 'lucide-react'
+import { Smartphone } from 'lucide-react'
+import { Install } from './Install'
 
 const pages = [
   { id: 'categories', label: 'Categories', icon: FolderTree },
   { id: 'recent-activity', label: 'Recent Activity', icon: History },
   { id: 'timer-history', label: 'Timer History', icon: Timer },
   { id: 'backups', label: 'Backups', icon: Download },
+  { id: 'install', label: 'Install & offline', icon: Smartphone },
   { id: 'theme', label: 'Theme', icon: Moon },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
 ] as const
@@ -18,6 +21,7 @@ const pages = [
 export function Settings({ page }: { page?: string }) {
   if (page === 'categories') return <CategorySettings />
   if (page === 'backups') return <Backups />
+  if (page === 'install') return <Install />
   if (page === 'recent-activity' || page === 'timer-history') {
     return <RecentActivity key={page} timersOnly={page === 'timer-history'} />
   }
