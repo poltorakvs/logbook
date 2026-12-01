@@ -1,6 +1,7 @@
 ﻿import { format, isValid, parseISO } from 'date-fns'
 
 import type { RatingScale } from './ratings.ts'
+import type { SleepRecord } from './sleep.ts'
 
 export type FieldValue = string | number | boolean | string[]
 export interface ActiveInterval { start: number; end: number }
@@ -19,6 +20,7 @@ export interface EntryDraft {
 export interface Entry extends EntryDraft {
   id: string
   ratingScales?: Record<string, RatingScale>
+  sleep?: SleepRecord
   activityType?: string
   activityFieldId?: string
   activeIntervals?: ActiveInterval[]
@@ -66,6 +68,7 @@ export function saveEntryDraft(draft: EntryDraft, existing?: Entry, now = new Da
     id: existing?.id ?? newEntryId(),
     activityType: existing?.activityType ?? (existing ? undefined : 'entry'),
     ...(existing?.activityFieldId ? { activityFieldId: existing.activityFieldId } : {}),
+    ...(existing?.sleep ? { sleep: existing.sleep } : {}),
     ...(existing?.date === draft.date && existing.timestamp === timestamp && existing.activeIntervals
       ? { activeIntervals: existing.activeIntervals } : {}),
     timestamp,

@@ -5,6 +5,7 @@ import { fieldUnit, parseFieldValue } from '../../core/fields'
 import { ratingText } from '../../core/ratings'
 import { CustomFieldInput } from './CustomFieldInput'
 import { useCategories } from '../calendar/useCategories'
+import { SleepEditor } from '../quick-log/SleepEditor'
 
 interface Props {
   entry?: Entry
@@ -17,7 +18,42 @@ interface Props {
   onDelete: (id: string) => Promise<void>
 }
 
-export function EntryEditor({ entry, editTime, date, categoryId, onClose, onSave, onDuplicate, onDelete }: Props) {
+export function EntryEditor(props: Props) {
+  return props.entry?.sleep ? <SleepEntryEditor {...props} entry={props.entry} /> : <StandardEntryEditor {...props} />
+}
+
+function SleepEntryEditor({ entry, onClose, onDuplicate, onDelete }: Props & { entry: Entry }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const categories = useCategories()
+  const [confirm, setConfirm] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const dialog = ref.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [])
+  async function change(action: (id: string) => Promise<void>) {
+    try {
+      await action(entry.id)
+      onClose()
+    } catch {
+      setError('Could not change this sleep entry.')
+    }
+  }
+  return <dialog ref={ref} className="entry-editor" aria-label="Edit sleep"
+    onCancel={(event) => { event.preventDefault(); onClose() }}>
+    <SleepEditor key={entry.id} categoryId={entry.categoryId}
+      fields={categories?.find(({ id }) => id === entry.categoryId)?.fields ?? []}
+      entry={entry} onClose={onClose} onSaved={() => {}} />
+    <div className="entry-actions">
+      <button type="button" onClick={() => void change(onDuplicate)}>Duplicate</button>
+      <button type="button" onClick={() => confirm ? void change(onDelete) : setConfirm(true)}>{confirm ? 'Confirm delete' : 'Delete'}</button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+  </dialog>
+}
+
+function StandardEntryEditor({ entry, editTime, date, categoryId, onClose, onSave, onDuplicate, onDelete }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const busy = useRef(false)
   const categories = useCategories() ?? []

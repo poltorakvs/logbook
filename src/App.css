@@ -443,3 +443,35 @@ a.settings-row:hover { background: var(--surface); }
 .rating-buttons input[type="radio"] {
   width: auto;
 }
+
+.quick-details,
+.sleep-controls,
+.sleep-editor,
+.sleep-moment {
+  min-width: 0;
+  width: 100%;
+}
+
+.quick-details fieldset,
+.sleep-editor fieldset {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.quick-details label,
+.sleep-moment label {
+  min-width: 0;
+}
+
+.sleep-moment {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.sleep-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  margin-block: 0.5rem;
+}

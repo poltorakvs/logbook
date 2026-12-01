@@ -16,6 +16,7 @@ export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
   const availableFields = categories.find(({ id }) => id === categoryId)?.fields ?? []
   const [actionId, setActionId] = useState(shortcut?.actionId ?? 'counter')
   const control = quickActions[actionId]?.control
+  const usesField = control !== 'timer' && control !== 'form' && control !== 'sleep'
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -31,7 +32,7 @@ export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
     const read = (name: string) => String(fields.get(name) ?? '').trim()
     const rawAmounts = read('amounts')
     const amounts = rawAmounts ? [...new Set(rawAmounts.split(',').map((value) => value.trim() ? Number(value) : NaN))] : []
-    if (!read('name') || (!['timer', 'form'].includes(control) && !read('fieldId')) ||
+    if (!read('name') || (usesField && !read('fieldId')) ||
       amounts.some((amount) => !Number.isFinite(amount) || (control === 'increments' && !amount))) {
       setError('Enter a name, a field ID and valid comma-separated values. Counter increments must be nonzero.')
       return
@@ -73,7 +74,7 @@ export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
         <label>Action<select name="action" value={actionId} onChange={(event) => setActionId(event.target.value)}>
           {Object.entries(quickActions).map(([id, action]) => <option key={id} value={id}>{action.label}</option>)}
         </select></label>
-        {control !== 'timer' && control !== 'form' && <label>Field ID<input name="fieldId" list="quick-log-field-ids" required defaultValue={shortcut?.fieldId ?? 'quantity'} />
+        {usesField && <label>Field ID<input name="fieldId" list="quick-log-field-ids" required defaultValue={shortcut?.fieldId ?? 'quantity'} />
           <datalist id="quick-log-field-ids">
             {availableFields.map(({ id, name }) => <option key={id} value={id} label={name} />)}
           </datalist>
@@ -85,7 +86,7 @@ export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
                 control === 'increments' ? '1' : control === 'scale' ? '1, 2, 3, 4, 5' : ''} />
           </label>
         )}
-        {control !== 'timer' && control !== 'form' && <label>Unit<input name="unit" defaultValue={shortcut?.unit} /></label>}
+        {usesField && <label>Unit<input name="unit" defaultValue={shortcut?.unit} /></label>}
         {control === 'increments' && <label>Daily target or limit<input name="target" type="number" step="any" defaultValue={shortcut?.target} /></label>}
         <label>Icon<input name="icon" maxLength={12} defaultValue={shortcut?.icon} /></label>
         <label>Color<input name="color" type="color" defaultValue={shortcut?.color ?? '#5eead4'} /></label>

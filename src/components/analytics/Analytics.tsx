@@ -9,6 +9,7 @@ import { bucketSeries, periodChange, resolveMetrics, rollingAverages, summarize,
 import { TrendChart } from './TrendChart'
 import { SecondaryStats } from './SecondaryStats'
 import { ratingText } from '../../core/ratings'
+import { SleepAnalytics } from './SleepAnalytics'
 
 const preferenceKey = 'logbook.analytics'
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
@@ -193,7 +194,8 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
       {(stored === undefined || categories === undefined) && <p role="status">Loading analytics…</p>}
       {(stored === null || categories === null) && <p role="alert">Could not load local analytics data.</p>}
       {stored && categories && !metric && <p className="empty">No tracker observations for this category yet.</p>}
-      {metric && range && summary && <>
+      {metric?.kind === 'sleep' && range && <SleepAnalytics metric={metric} range={range} color={category?.color ?? '#a5b4fc'} />}
+      {metric && metric.kind !== 'sleep' && range && summary && <>
         <div className="analytics-summary">
           {cards.map(([label, value]) => <div className="analytics-card" key={label}><small>{label}</small><strong>{value}</strong></div>)}
         </div>

@@ -10,6 +10,7 @@ import { openDatabase } from './database.ts'
 import { sampleEntries } from './sampleEntries.ts'
 import { ratingValues, standardRating, validateRating, type RatingScale } from '../core/ratings.ts'
 import type { CustomField } from '../core/fields.ts'
+import { captureSleepMoment, validateSleep, type SleepRecord } from '../core/sleep.ts'
 
 function ratingSnapshots(fields: CustomField[], values: Record<string, FieldValue>, existing?: Entry) {
   const snapshots = new Map<string, RatingScale>(Object.entries(existing?.ratingScales ?? {}))
@@ -52,6 +53,57 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
   }
 
   return {
+    pendingSleep: () => db.pendingSleep.toArray(),
+    async startSleep(categoryId: string, now = new Date()) {
+      return db.transaction('rw', db.pendingSleep, db.categories, async () => {
+        const category = categoryRecords(await db.categories.toArray()).find(({ id }) => id === categoryId)
+        if (!category) throw new Error('Choose a category.')
+        const existing = await db.pendingSleep.get(categoryId)
+        if (existing) return existing
+        const pending = { id: categoryId, categoryId, bed: captureSleepMoment(now) }
+        await db.pendingSleep.add(pending)
+        return pending
+      })
+    },
+    async discardSleep(categoryId: string) {
+      await db.pendingSleep.delete(categoryId)
+    },
+    async saveSleep(categoryId: string, record: SleepRecord | undefined, ratings: Record<string, FieldValue>,
+      notes: string, options: { entryId?: string; finishPending?: boolean; now?: Date } = {}) {
+      return db.transaction('rw', db.entries, db.pendingSleep, db.categories, async () => {
+        const now = options.now ?? new Date()
+        const category = categoryRecords(await db.categories.toArray()).find(({ id }) => id === categoryId)
+        if (!category) throw new Error('Choose a category.')
+        const previous = options.entryId ? await db.entries.get(options.entryId) : undefined
+        if (options.entryId && (!previous?.sleep || previous.categoryId !== categoryId)) {
+          throw new Error('This sleep entry no longer exists.')
+        }
+        const pending = options.finishPending ? await db.pendingSleep.get(categoryId) : undefined
+        if (options.finishPending && !pending) throw new Error('There is no incomplete sleep session.')
+        const sleep = record ?? (pending && { bed: pending.bed, wake: captureSleepMoment(now), awake: [], nap: false })
+        if (!sleep) throw new Error('Enter bedtime and wake time.')
+        if (pending && pending.bed.at > sleep.wake.at) throw new Error('Wake time must follow the pending bedtime.')
+        validateSleep(sleep)
+        const fields = (category.fields ?? []).filter(({ type }) => type === 'rating')
+        const values = { ...previous?.values }
+        for (const field of fields) {
+          const value = Object.hasOwn(ratings, field.id) ? ratings[field.id] : undefined
+          if (value === undefined) delete values[field.id]
+          else if (previous?.values[field.id] !== value) {
+            validateFieldValue(field, value)
+            Object.defineProperty(values, field.id, { value, enumerable: true, writable: true, configurable: true })
+          }
+        }
+        const entry = {
+          ...saveEntryDraft({ categoryId, title: previous?.title ?? (sleep.nap ? 'Nap' : category.name),
+            date: sleep.bed.local.slice(0, 10), notes, values, startedAt: sleep.bed.at, endedAt: sleep.wake.at }, previous, now),
+          activityType: 'sleep', timestamp: sleep.bed.at, sleep, ratingScales: ratingSnapshots(fields, values, previous),
+        }
+        await db.entries.put(entry)
+        if (pending) await db.pendingSleep.delete(categoryId)
+        return entry
+      })
+    },
     activeTimers: () => db.activeTimers.orderBy('startedAt').toArray(),
     async startTimer(categoryId: string, details: TimerDetails, now = Date.now()) {
       return db.transaction('rw', db.activeTimers, db.categories, async () => {
@@ -191,7 +243,7 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
     async logShortcut(shortcut: Shortcut, input: ActionInput, now = new Date(), formValues?: Record<string, FieldValue>, notes = '') {
       return db.transaction('rw', db.entries, db.categories, async () => {
         const action = Object.hasOwn(quickActions, shortcut.actionId) ? quickActions[shortcut.actionId] : undefined
-        if (!action || action.control === 'timer') throw new Error('This action is unavailable.')
+        if (!action || action.control === 'timer' || action.control === 'sleep') throw new Error('This action is unavailable.')
         const category = await db.categories.get(shortcut.categoryId)
         const fields = category?.fields ?? []
         const scale = action.control === 'scale' ? fields.find(({ id, type }) => id === shortcut.fieldId && type === 'rating')?.rating : undefined

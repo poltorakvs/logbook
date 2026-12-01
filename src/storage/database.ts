@@ -3,6 +3,7 @@ import type { Entry } from '../core/entries.ts'
 import type { ActiveTimer } from '../core/timer.ts'
 
 import type { Shortcut } from '../core/quickActions.ts'
+import type { PendingSleep } from '../core/sleep.ts'
 
 import type { Category } from '../components/calendar/categories.ts'
 
@@ -12,6 +13,7 @@ export function openDatabase(name: string) {
     categories: EntityTable<Category, 'id'>
     shortcuts: EntityTable<Shortcut, 'id'>
     activeTimers: EntityTable<ActiveTimer, 'id'>
+    pendingSleep: EntityTable<PendingSleep, 'id'>
     metadata: EntityTable<{ key: string }, 'key'>
   }
   db.version(1).stores({
@@ -28,5 +30,6 @@ export function openDatabase(name: string) {
     await transaction.table<ActiveTimer>('activeTimers').add(legacy)
   })
   db.version(6).stores({ timers: null })
+  db.version(7).stores({ pendingSleep: 'id' })
   return db
 }

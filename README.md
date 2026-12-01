@@ -117,3 +117,16 @@ titles and notes. **Settings → Recent Activity** also shows timers, Quick Log
 actions, and calendar entries. Select any combination of activity types and use
 **From** and **To** to filter by inclusive local calendar dates. Older entries
 without a recorded type appear as **Unclassified**.
+
+### Sleep
+
+In Quick Log, add a **Sleep** shortcut for a category of your choice. Tap
+**Going to bed now** and **Woke up now** to record time in bed. You can also
+record a session manually, edit it from the calendar, and mark it as a nap.
+Add a rating field to the category to record sleep quality.
+
+Sleep entries use the local date at bedtime. The app saves the clock time and
+UTC offset for each event and uses elapsed time for durations. When entering a
+time from another time zone or a repeated hour during a clock change, enter the
+event's UTC offset in minutes. Enter estimated onset and any awake periods, or
+report actual minutes, to include a session in the sleep-duration statistics.

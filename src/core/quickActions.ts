@@ -22,13 +22,14 @@ export type ActionInput = number | boolean | string
 
 interface QuickAction {
   label: string
-  control: 'increments' | 'number' | 'scale' | 'boolean' | 'text' | 'timer' | 'form'
+  control: 'increments' | 'number' | 'scale' | 'boolean' | 'text' | 'timer' | 'form' | 'sleep'
   values(shortcut: Shortcut, input: ActionInput): Record<string, FieldValue>
   total?(shortcut: Shortcut, entries: Entry[]): number
 }
 
 export const quickActions: Record<string, QuickAction> = {
   timer: { label: 'Timer', control: 'timer', values: () => ({}) },
+  sleep: { label: 'Sleep', control: 'sleep', values: () => ({}) },
   form: { label: 'Multi-field entry', control: 'form', values: () => ({}) },
   counter: {
     label: 'Counter',

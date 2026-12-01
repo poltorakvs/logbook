@@ -6,7 +6,7 @@ import { ratingMeaning, standardRating, type RatingScale } from '../ratings.ts'
 import { activityType } from '../activity.ts'
 import { bucketStart, dateFromInput, nextBucket, type Granularity, type Range } from './ranges.ts'
 
-type Kind = 'counter' | 'timer' | 'measurement' | 'intensity' | 'completion' | 'text'
+type Kind = 'counter' | 'timer' | 'sleep' | 'measurement' | 'intensity' | 'completion' | 'text'
 export interface Metric {
   id: string
   kind: Kind
@@ -56,6 +56,10 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
     const configured = shortcutsByCategory.get(entry.categoryId) ?? []
     const source = activityType(entry)
     const at = pointTime(entry)
+    if (entry.sleep) {
+      const night = dateFromInput(entry.date)
+      if (night) metric('sleep', '', 'Sleep').observations.push({ entry, value: 1, at: night.getTime() })
+    }
     const duration = entry.values[durationFieldId]
     if (source === 'timer' && typeof duration === 'number' && Number.isFinite(duration) && duration >= 0) {
       const timer = metric('timer', durationFieldId, 'Timer', 'min')
@@ -69,7 +73,7 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
         timer.observations.push({ entry, at, value: duration })
       }
     }
-    let classified = source === 'timer'
+    let classified = source === 'timer' || Boolean(entry.sleep)
     for (const [id, raw] of Object.entries(entry.values)) {
       if (id === durationFieldId) continue
       const field = category?.fields?.find((item) => item.id === id)
@@ -103,7 +107,7 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
     metric(rating ? 'intensity' : shortcut.actionId as Kind, shortcut.fieldId, field?.name ?? shortcut.name, unit,
       shortcut.actionId === 'measurement' && !rating && field?.additive === true, rating)
   }
-  const priority = ['counter', 'timer', 'measurement', 'intensity', 'completion', 'text']
+  const priority = ['counter', 'timer', 'sleep', 'measurement', 'intensity', 'completion', 'text']
   return [...metrics.values()].sort((a, b) => Number(Boolean(b.observations.length)) - Number(Boolean(a.observations.length)) ||
     priority.indexOf(a.kind) - priority.indexOf(b.kind))
 }
