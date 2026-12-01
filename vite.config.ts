@@ -2,11 +2,24 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { readFileSync } from 'node:fs'
 
 // https://vite.dev/config/
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss(), VitePWA({
+  plugins: [react(), tailwindcss(), {
+    name: 'production-content-security-policy',
+    apply: 'build',
+    transformIndexHtml() {
+      const headers = readFileSync(new URL('./public/_headers', import.meta.url), 'utf8')
+      const policy = headers.match(/^\s*Content-Security-Policy: (.+)$/m)?.[1]
+      if (!policy) throw new Error('Missing production Content-Security-Policy in public/_headers')
+      // Static hosts such as GitHub Pages cannot apply _headers. Framing rules require a response header.
+      const content = policy.split(';').map((directive) => directive.trim())
+        .filter((directive) => !directive.startsWith('frame-ancestors ')).join('; ')
+      return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content }, injectTo: 'head-prepend' }]
+    },
+  }, VitePWA({
     injectRegister: false,
     registerType: 'prompt',
     manifest: {

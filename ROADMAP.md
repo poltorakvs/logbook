@@ -38,6 +38,7 @@
 - [ ] Stage 8 — PWA. Install on iPhone, load and log offline after installation, and verify updates preserve data.
   - [x] Standalone manifest, app icons, production service worker, offline status and non-disruptive updates.
   - [x] Prepare HTTPS static hosting configuration and document deploy, install and update steps.
+  - [x] Add a GitHub Pages workflow that verifies and publishes the production PWA from `master`.
   - [x] Verify the production shell under the deployment CSP at 390 px in Chrome. An offline entry survived reload, a waiting update activated after the old window closed, and the updated shell and entry reopened offline. All 31 tests, lint, type checks and build passed.
   - [ ] Deploy to the chosen HTTPS origin and verify on a physical iPhone, including Home Screen launch, Airplane Mode logging and reload, update recovery, and Save to Files.
 - [ ] Stage 9 — Release polish. Verify keyboard and touch flows, review performance and security, and document setup and backups.

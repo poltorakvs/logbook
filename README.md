@@ -187,6 +187,13 @@ computer, run `npm run preview` and open the localhost address it prints.
 Logbook registers its service worker in production on secure origins. Use
 HTTPS when opening it on an iPhone.
 
+For GitHub Pages, choose **GitHub Actions** as the source in **Settings →
+Pages**. The deployment workflow verifies, builds and publishes `dist` on
+pushes to `master`. You can also run it from the Actions tab on that branch.
+GitHub Pages uses the production HTML's content security policy. Use a host
+that supports response headers if you need framing restrictions.
+[GitHub Pages publishing source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
 For Cloudflare Pages, use `npm run build` as the build command and `dist` as
 the output directory, or upload the complete `dist` directory as a static
 deployment. The build includes a `_headers` file for Cloudflare Pages. If
