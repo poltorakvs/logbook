@@ -1,5 +1,7 @@
 ﻿import { newEntryId } from '../../core/entries'
 import { fieldTypes, type CustomField } from '../../core/fields'
+import { standardRating } from '../../core/ratings'
+import { RatingDefinition } from './RatingDefinition'
 
 export function FieldDefinitions({ fields, onChange }: {
   fields: CustomField[]
@@ -18,6 +20,8 @@ export function FieldDefinitions({ fields, onChange }: {
           <label>Type<select value={field.type} onChange={(event) => update(field.id, { type: event.target.value as CustomField['type'], additive: false })}>
             {Object.entries(fieldTypes).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select></label>
+          {field.type === 'rating' && <RatingDefinition scale={field.rating ?? standardRating}
+            onChange={(rating) => update(field.id, { rating })} />}
           {field.type === 'selection' && <label>Choices (comma-separated)
             <input required defaultValue={field.options?.join(', ')} onChange={(event) => update(field.id, {
               options: [...new Set(event.target.value.split(',').map((value) => value.trim()).filter(Boolean))],

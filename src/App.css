@@ -418,3 +418,28 @@ a.settings-row:hover { background: var(--surface); }
 .analytics-breakdown li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
 .analytics-breakdown-track { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .analytics-breakdown-track > div { height: 100%; border-radius: inherit; }
+
+.rating-definition > *,
+.rating-input > * {
+  margin-block: 0.4rem;
+}
+
+.rating-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.rating-buttons label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding-inline: 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: 0.65rem;
+}
+
+.rating-buttons input[type="radio"] {
+  width: auto;
+}

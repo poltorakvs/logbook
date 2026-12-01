@@ -8,6 +8,7 @@ import { comparisonRanges, dateFromInput, defaultGranularity, localDate, moveAnc
 import { bucketSeries, periodChange, resolveMetrics, rollingAverages, summarize, type Metric } from '../../core/analytics/metrics'
 import { TrendChart } from './TrendChart'
 import { SecondaryStats } from './SecondaryStats'
+import { ratingText } from '../../core/ratings'
 
 const preferenceKey = 'logbook.analytics'
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
@@ -105,7 +106,7 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
   const comparison = comparable && range ? comparisonRanges(period, range, now) : undefined
   const change = metric && comparison ? periodChange(metric, comparison.current, comparison.previous) : undefined
   const changeLabel = change?.percent == null ? '—' : (change.percent > 0 ? '+' : '') + number.format(change.percent) + '%'
-  const rolling = metric?.kind === 'counter' && range && granularity === 'Day' && rollingDays
+  const rolling = comparable && metric && range && granularity === 'Day' && rollingDays
     ? rollingAverages(metric, range, rollingDays) : undefined
   const formatter = metric ? valueFormatter(metric) : number.format
   const value = (n: number | null | undefined) => n == null ? '—' : formatter(n)
@@ -133,11 +134,10 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
     ['Sessions', number.format(summary.sessions)], ['Average session', value(summary.averageSession)],
   ] : metric.kind === 'counter' ? [
     ['Recorded total', value(summary.total)], ['Daily average', value(summary.dailyAverage)],
-    ['Highest daily total', value(summary.highDay)], ['Change vs. previous', changeLabel],
+    ['Occurrences', number.format(summary.sessions)], ['Change vs. previous', changeLabel],
   ] : metric.kind === 'measurement' || metric.kind === 'intensity' ? [
-    ['Latest value', value(summary.latest?.value)], ['Average', value(summary.total)],
+    ['Latest value', metric.rating && summary.latest ? ratingText(metric.rating, summary.latest.value) : value(summary.latest?.value)], ['Average', value(summary.total)],
     ['Minimum', value(summary.min)], ['Maximum', value(summary.max)],
-    ...(metric.additive ? [['Total', value(summary.sum)] as [string, string]] : []),
   ] : metric.kind === 'completion' ? [
     ['Completed', summary.count ? value(summary.total) : '0'],
     ['Completion rate', summary.count && summary.total !== null ? number.format(summary.total / summary.count * 100) + '%' : '—'],
@@ -211,14 +211,15 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
           <TrendChart key={metric.id} buckets={buckets} granularity={granularity} color={category?.color ?? '#a5b4fc'}
             valueLabel={formatter} bars={metric.kind !== 'intensity' && metric.kind !== 'measurement'} rolling={rolling} />
         </section>
-        {metric.kind === 'counter' && granularity === 'Day' && <section className="analytics-card">
+        {comparable && granularity === 'Day' && <details className="analytics-card analytics-details">
+          <summary>Rolling averages</summary>
           <label className="analytics-inline">Rolling daily average
             <select value={rollingDays} onChange={(event) => setRollingDays(Number(event.target.value))}>
               <option value={0}>Off</option><option value={7}>7 days</option><option value={30}>30 days</option>
             </select>
           </label>
-          {rolling && <p className="analytics-note">Recorded quantity per calendar day over the trailing {rollingDays} days, starting at the first observation.</p>}
-        </section>}
+          {rolling && <p className="analytics-note">Recorded {metric.kind === 'timer' ? 'duration' : 'quantity'} per calendar day over the trailing {rollingDays} days, starting at the first observation.</p>}
+        </details>}
         {comparison && <details className="analytics-card analytics-details">
           <summary>Previous period comparison</summary>
           <dl>

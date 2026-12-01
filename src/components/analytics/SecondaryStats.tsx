@@ -2,6 +2,7 @@
 import { aggregate, distribution, observationsIn, type Metric, type summarize } from '../../core/analytics/metrics'
 import type { Range } from '../../core/analytics/ranges'
 import type { CategoryOption } from '../calendar/categories'
+import { ratingColor, ratingText } from '../../core/ratings'
 
 interface Row { label: string; value: number; color: string }
 
@@ -27,6 +28,20 @@ export function SecondaryStats({ metric, range, now, summary, value, categories,
   categories: CategoryOption[]
   category?: CategoryOption
 }) {
+  if (metric.kind === 'intensity') {
+    const counts = new Map<number, number>()
+    for (const { value } of observationsIn(metric.observations, range)) {
+      counts.set(value, (counts.get(value) ?? 0) + 1)
+    }
+    const scale = metric.rating
+    return <details className="analytics-card analytics-details">
+      <summary>Rating distribution</summary>
+      <Breakdown value={String} rows={[...counts].sort(([a], [b]) => a - b).map(([rating, count]) => ({
+        label: scale ? ratingText(scale, rating) : String(rating), value: count,
+        color: (scale && ratingColor(scale, rating)) ?? category?.color ?? '#a5b4fc',
+      }))} />
+    </details>
+  }
   if (metric.kind !== 'timer' && metric.kind !== 'counter') return null
   const counters = metric.kind === 'counter'
   const today = aggregate(metric.kind, observationsIn(metric.observations, { start: startOfDay(now), end: now }))
@@ -47,8 +62,9 @@ export function SecondaryStats({ metric, range, now, summary, value, categories,
     value(summary.total !== null ? summary.total / summary.months : null)])
 
   const color = category?.color ?? '#a5b4fc'
-  const hourly = counters ? distribution(metric, range, ({ at }) => format(at, 'HH:00')) : undefined
-  const weekday = counters ? distribution(metric, range, ({ at }) => format(at, 'EEEE')) : undefined
+  const occurrences = { ...metric, observations: metric.observations.map((point) => ({ ...point, value: 1 })) }
+  const hourly = counters ? distribution(occurrences, range, ({ at }) => format(at, 'HH:00')) : undefined
+  const weekday = counters ? distribution(occurrences, range, ({ at }) => format(at, 'EEEE')) : undefined
   const byId = new Map(categories.map((category) => [category.id, category]))
   function branchOf(id: string) {
     const item = byId.get(id)
@@ -68,9 +84,9 @@ export function SecondaryStats({ metric, range, now, summary, value, categories,
       {hourly && weekday && <details className="analytics-card analytics-details">
         <summary>When observations were recorded</summary>
         <h3>By local hour</h3>
-        <Breakdown value={value} rows={[...hourly].sort(([a], [b]) => a.localeCompare(b)).map(([label, value]) => ({ label, value, color }))} />
+        <Breakdown value={String} rows={[...hourly].sort(([a], [b]) => a.localeCompare(b)).map(([label, value]) => ({ label, value, color }))} />
         <h3>By weekday</h3>
-        <Breakdown value={value} rows={['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+        <Breakdown value={String} rows={['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
           .flatMap((label) => weekday.has(label) ? [{ label, value: weekday.get(label)!, color }] : [])} />
       </details>}
       {byBranch && <details className="analytics-card analytics-details" open>

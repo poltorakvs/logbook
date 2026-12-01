@@ -2,6 +2,7 @@
 import { durationFieldId, type Entry } from '../entries.ts'
 import type { CustomField } from '../fields.ts'
 import type { Shortcut } from '../quickActions.ts'
+import { ratingMeaning, standardRating, type RatingScale } from '../ratings.ts'
 import { activityType } from '../activity.ts'
 import { bucketStart, dateFromInput, nextBucket, type Granularity, type Range } from './ranges.ts'
 
@@ -13,6 +14,7 @@ export interface Metric {
   unit: string
   additive: boolean
   observations: Observation[]
+  rating?: RatingScale
 }
 export interface Observation {
   entry: Entry
@@ -43,9 +45,9 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
   const shortcutsByCategory = groupBy(shortcuts, ({ categoryId }) => categoryId)
   const kinds = ['counter', 'measurement', 'intensity', 'completion', 'text']
 
-  function metric(kind: Kind, field: string, label: string, unit = '', additive = false) {
-    const id = JSON.stringify([kind, field, unit, additive])
-    if (!metrics.has(id)) metrics.set(id, { id, kind, label, unit, additive, observations: [] })
+  function metric(kind: Kind, field: string, label: string, unit = '', additive = false, rating?: RatingScale) {
+    const id = JSON.stringify([kind, field, unit, additive, ...(rating ? [ratingMeaning(rating)] : [])])
+    if (!metrics.has(id)) metrics.set(id, { id, kind, label, unit, additive, observations: [], rating })
     return metrics.get(id)!
   }
 
@@ -77,7 +79,8 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
       const inferred = source === 'unclassified' && legacyKind.size === 1 ? matching[0] : undefined
       const shortcut = matches[0] ?? inferred
       const primary = entry.activityFieldId ? entry.activityFieldId === id : matches.length || Object.keys(entry.values).length === 1
-      const kind = primary && kinds.includes(source) ? source
+      const rating = entry.ratingScales?.[id] ?? (field?.type === 'rating' ? field.rating ?? standardRating : undefined)
+      const kind = rating ? 'intensity' : primary && kinds.includes(source) ? source
         : inferred?.actionId ?? (typeof raw === 'boolean' ? 'completion'
           : typeof raw === 'number' ? 'measurement' : 'text')
       if (!kinds.includes(kind)) continue
@@ -87,7 +90,7 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
       if (value === undefined) continue
       classified = true
       metric(kind as Kind, id, field?.name ?? shortcut?.name ?? id, unit,
-        kind === 'measurement' && field?.additive === true).observations.push({ entry, value, at })
+        kind === 'measurement' && field?.additive === true, rating).observations.push({ entry, value, at })
     }
     if (!classified) metric('text', '', 'Entries').observations.push({ entry, value: 1, at })
   }
@@ -96,8 +99,9 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
     if (!kinds.includes(shortcut.actionId)) continue
     const field = categoryById.get(shortcut.categoryId)?.fields?.find(({ id }) => id === shortcut.fieldId)
     const unit = field?.type === 'duration' ? 'min' : field?.unit ?? shortcut.unit
-    metric(shortcut.actionId as Kind, shortcut.fieldId, field?.name ?? shortcut.name, unit,
-      shortcut.actionId === 'measurement' && field?.additive === true)
+    const rating = field?.type === 'rating' ? field.rating ?? standardRating : undefined
+    metric(rating ? 'intensity' : shortcut.actionId as Kind, shortcut.fieldId, field?.name ?? shortcut.name, unit,
+      shortcut.actionId === 'measurement' && !rating && field?.additive === true, rating)
   }
   const priority = ['counter', 'timer', 'measurement', 'intensity', 'completion', 'text']
   return [...metrics.values()].sort((a, b) => Number(Boolean(b.observations.length)) - Number(Boolean(a.observations.length)) ||

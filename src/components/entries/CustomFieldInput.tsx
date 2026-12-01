@@ -1,13 +1,21 @@
 ﻿import type { FieldValue } from '../../core/entries'
 import { fieldUnit, type CustomField } from '../../core/fields'
+import { standardRating } from '../../core/ratings'
+import { RatingInput } from './RatingInput'
 
-export function CustomFieldInput({ field, value, required }: {
+export function CustomFieldInput({ field, value, required, useDefault = true }: {
   field: CustomField
   value?: FieldValue
   required: boolean
+  useDefault?: boolean
 }) {
   const name = 'custom-' + field.id
   const initial = String(value ?? '')
+  if (field.type === 'rating') {
+    const scale = field.rating ?? standardRating
+    return <RatingInput name={name} label={field.name} scale={scale} required={required}
+      initial={String(value ?? (useDefault ? scale.defaultValue : undefined) ?? '')} />
+  }
   const unit = fieldUnit(field)
   const options = field.type === 'boolean' ? [['true', 'Yes'], ['false', 'No']] :
     (field.options ?? []).map((option) => [option, option])
@@ -24,8 +32,7 @@ export function CustomFieldInput({ field, value, required }: {
         ) : (
           <input name={name} defaultValue={initial} required={required} type={numeric ? 'number' : 'text'}
             step={field.type === 'number' || field.type === 'decimal' ? 'any' : 1}
-            min={field.type === 'rating' ? 1 : field.type === 'duration' ? 0 : undefined}
-            max={field.type === 'rating' ? 5 : undefined} />
+            min={field.type === 'duration' ? 0 : undefined} />
         )}
     </label>
   )

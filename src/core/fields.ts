@@ -1,5 +1,7 @@
 ﻿import type { FieldValue } from './entries.ts'
 
+import { standardRating, validRating, type RatingScale } from './ratings.ts'
+
 export const fieldTypes = {
   text: 'Text', longText: 'Long text', number: 'Number', integer: 'Integer',
   decimal: 'Decimal', boolean: 'Yes / No', duration: 'Duration (minutes)',
@@ -14,6 +16,7 @@ export interface CustomField {
   required?: boolean
   additive?: boolean
   options?: string[]
+  rating?: RatingScale
 }
 
 export function fieldUnit(field: CustomField) {
@@ -47,7 +50,7 @@ function isFieldValue(field: CustomField, value: FieldValue) {
     case 'boolean': return typeof value === 'boolean'
     case 'integer': return typeof value === 'number' && Number.isSafeInteger(value)
     case 'duration': return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-    case 'rating': return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5
+    case 'rating': return validRating(field.rating ?? standardRating, value)
     default: return typeof value === 'number' && Number.isFinite(value)
   }
 }

@@ -2,6 +2,7 @@
 import { format } from 'date-fns'
 import { durationFieldId, type Entry, type EntryDraft } from '../../core/entries'
 import { fieldUnit, parseFieldValue } from '../../core/fields'
+import { ratingText } from '../../core/ratings'
 import { CustomFieldInput } from './CustomFieldInput'
 import { useCategories } from '../calendar/useCategories'
 
@@ -49,7 +50,8 @@ export function EntryEditor({ entry, editTime, date, categoryId, onClose, onSave
   }
 
   const numericFields = Object.entries(entry?.values ?? {}).filter(([id, value]) =>
-    id !== durationFieldId && typeof value === 'number' && !customFields.some((field) => field.id === id))
+    id !== durationFieldId && typeof value === 'number' && !entry?.ratingScales?.[id] &&
+      !customFields.some((field) => field.id === id))
   const originalTime = entry ? format(entry.timestamp, 'HH:mm:ss') : ''
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -127,10 +129,19 @@ export function EntryEditor({ entry, editTime, date, categoryId, onClose, onSave
               defaultValue={String(entry?.values[durationFieldId] ?? '')} />
           </label>
           {editTime && <label>Local time<input name="time" type="time" step="1" defaultValue={originalTime} /><small>{entry ? null : "Leave blank to use the save time for today, or noon for an earlier date."}</small></label>}
-          {customFields.map((field) => (
-            <CustomFieldInput key={field.id} field={field} value={entry?.values[field.id]}
-              required={Boolean(field.required && entry?.categoryId !== selectedCategory)} />
-          ))}
+          {customFields.map((field) => {
+            const previous = entry?.ratingScales?.[field.id]
+            const value = entry?.values[field.id]
+            return <div key={field.id}>
+              {previous && typeof value === 'number' && <small>Recorded rating {ratingText(previous, value)}</small>}
+              <CustomFieldInput field={field} value={value} useDefault={!entry}
+                required={Boolean(field.required && entry?.categoryId !== selectedCategory)} />
+            </div>
+          })}
+          {Object.entries(entry?.ratingScales ?? {}).filter(([id]) => !customFields.some((field) => field.id === id)).map(([id, scale]) => {
+            const value = entry?.values[id]
+            return typeof value === 'number' && <p key={id}>Archived rating {ratingText(scale, value)}</p>
+          })}
           {numericFields.map(([id, value], index) => (
             <label key={id}>{id}{entry?.units?.[id] ? ' (' + entry.units[id] + ')' : ''}
               <input name={'value-' + index} type="number" step="any" defaultValue={String(value)} />

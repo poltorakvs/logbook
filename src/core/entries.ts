@@ -1,5 +1,7 @@
 ﻿import { format, isValid, parseISO } from 'date-fns'
 
+import type { RatingScale } from './ratings.ts'
+
 export type FieldValue = string | number | boolean | string[]
 export interface ActiveInterval { start: number; end: number }
 
@@ -16,6 +18,7 @@ export interface EntryDraft {
 
 export interface Entry extends EntryDraft {
   id: string
+  ratingScales?: Record<string, RatingScale>
   activityType?: string
   activityFieldId?: string
   activeIntervals?: ActiveInterval[]
