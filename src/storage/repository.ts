@@ -1,7 +1,7 @@
 ﻿import { newEntryId, saveEntryDraft, type EntryDraft } from '../core/entries.ts'
-import { fieldTypes, fieldUnit, validateFieldValue } from '../core/fields.ts'
+import { fieldTypes, fieldUnit, validateFieldValue, type CustomField } from '../core/fields.ts'
 import { activityType } from '../core/activity.ts'
-import type { Entry, FieldValue } from '../core/entries.ts'
+import type { FieldValue } from '../core/entries.ts'
 import { changeTimer, startTimer, timerEntry, type TimerChange, type TimerDetails } from '../core/timer.ts'
 import { format } from 'date-fns'
 import { quickActions, type ActionInput, type Shortcut } from '../core/quickActions.ts'
@@ -9,13 +9,13 @@ import { categoryOptions, categoryRecords, type Category } from '../components/c
 import { openDatabase } from './database.ts'
 import { sampleEntries } from './sampleEntries.ts'
 import { ratingValues, standardRating, validateRating, type RatingScale } from '../core/ratings.ts'
-import type { CustomField } from '../core/fields.ts'
 import { captureSleepMoment, validateSleep, type SleepRecord } from '../core/sleep.ts'
 
-function ratingSnapshots(fields: CustomField[], values: Record<string, FieldValue>, existing?: Entry) {
+function ratingSnapshots(fields: CustomField[], values: Record<string, FieldValue>,
+  existing?: { values?: Record<string, FieldValue>; ratingScales?: Record<string, RatingScale> }) {
   const snapshots = new Map<string, RatingScale>(Object.entries(existing?.ratingScales ?? {}))
   for (const id of snapshots.keys()) {
-    if (!Object.hasOwn(values, id) || values[id] !== existing?.values[id]) snapshots.delete(id)
+    if (!Object.hasOwn(values, id) || values[id] !== existing?.values?.[id]) snapshots.delete(id)
   }
   for (const field of fields) {
     if (field.type === 'rating' && Object.hasOwn(values, field.id) && typeof values[field.id] === 'number' &&
@@ -131,6 +131,21 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
         await db.activeTimers.delete(id)
       })
     },
+    async updateActiveTimerFields(id: string, updates: Record<string, FieldValue>, notes: string) {
+      await db.transaction('rw', db.activeTimers, db.categories, async () => {
+        const timer = await activeTimer(id)
+        const category = await db.categories.get(timer.categoryId)
+        const fields = category?.fields ?? []
+        const values: Record<string, FieldValue> = Object.create(null)
+        for (const field of fields) {
+          if (!Object.hasOwn(updates, field.id)) continue
+          const value = updates[field.id]
+          if (value !== timer.values?.[field.id]) validateFieldValue(field, value)
+          values[field.id] = value
+        }
+        await db.activeTimers.put({ ...timer, notes, values: { ...values }, ratingScales: ratingSnapshots(fields, values, timer) })
+      })
+    },
     async editFinishedTimer(id: string, details: TimerDetails) {
       await db.transaction('rw', db.entries, db.categories, async () => {
         const entry = await db.entries.get(id)
@@ -149,11 +164,13 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
         const category = categoryRecords(await db.categories.toArray()).find(({ id }) => id === timer.categoryId)
         const checkedValues: Record<string, FieldValue> = Object.create(null)
         const units: Record<string, string> = Object.create(null)
-        if (immediate) values = Object.assign(Object.create(null), values)
+        if (immediate) values = Object.assign(Object.create(null), timer.values, values)
         if (immediate) applyRatingDefaults(category?.fields ?? [], values)
         for (const field of category?.fields ?? []) {
           const value = Object.hasOwn(values, field.id) ? values[field.id] : undefined
-          validateFieldValue(field, value)
+          if (value === undefined || !Object.hasOwn(timer.ratingScales ?? {}, field.id) || value !== timer.values?.[field.id]) {
+            validateFieldValue(field, value)
+          }
           if (value === undefined) continue
           checkedValues[field.id] = value
           const unit = fieldUnit(field)
@@ -161,7 +178,7 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
         }
         const entry = {
           ...timerEntry(timer, category?.name ?? 'Timed session', checkedValues, units, now, durationSeconds),
-          ratingScales: ratingSnapshots(category?.fields ?? [], checkedValues),
+          ratingScales: ratingSnapshots(category?.fields ?? [], checkedValues, timer),
         }
         await db.entries.add(entry)
         await db.activeTimers.delete(id)

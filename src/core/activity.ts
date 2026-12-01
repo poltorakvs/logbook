@@ -3,7 +3,8 @@ import { quickActions } from './quickActions.ts'
 
 export const activityLabels = new Map([
   ['timer', 'Timer'],
-  ...Object.entries(quickActions).map(([id, { label }]): [string, string] => [id, label]),
+  ...Object.entries(quickActions).filter(([id]) => id !== 'timer' && id !== 'form')
+    .map(([id, { label }]): [string, string] => [id, label]),
   ['entry', 'Calendar entry'],
   ['unclassified', 'Unclassified'],
 ])

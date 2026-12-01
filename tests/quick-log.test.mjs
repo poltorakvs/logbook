@@ -12,7 +12,8 @@ test('timer shortcuts start once, coexist with counters and accept details after
   context.after(() => db.delete())
   const repository = createEntryRepository(db)
   await repository.saveCategory({ id: 'session', parentId: null, name: 'Session', color: '#ffffff',
-    fields: [{ id: 'effort', name: 'Effort', type: 'rating', rating: { ...standardRating, min: 0 } }] })
+    fields: [{ id: 'effort', name: 'Effort', type: 'rating', rating: { ...standardRating, min: 0 } },
+      { id: 'sets', name: 'Sets', type: 'integer' }] })
   const now = new Date(2025, 0, 5, 10, 5, 30, 123).getTime()
   const details = { title: 'Session', notes: '', shortcutId: 'start' }
   const timers = await Promise.all([repository.startTimer('session', details, now), repository.startTimer('session', details, now)])
@@ -22,8 +23,12 @@ test('timer shortcuts start once, coexist with counters and accept details after
   assert.equal(count.timestamp, now + 10)
   assert.equal(count.values.quantity, 3)
   assert.equal((await repository.activeTimers()).length, 1)
+  await repository.updateActiveTimerFields(timers[0].id, { sets: 3 }, 'Added while running')
+  assert.equal((await repository.activeTimers())[0].resumedAt, now)
   const session = await repository.finishTimer(timers[0].id, {}, undefined, now + 120_000, true)
   assert.equal(session.values['duration-minutes'], 2)
+  assert.equal(session.values.sets, 3)
+  assert.equal(session.notes, 'Added while running')
   assert.equal(Object.hasOwn(session.values, 'effort'), false)
   await repository.updateEntryDetails(session.id, ['effort'], { effort: 0 }, 'Added later')
   const saved = (await repository.list()).find(({ id }) => id === session.id)

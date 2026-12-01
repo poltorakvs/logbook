@@ -9,6 +9,7 @@ import { bucketStart, dateFromInput, nextBucket, type Granularity, type Range } 
 type Kind = 'counter' | 'timer' | 'sleep' | 'measurement' | 'intensity' | 'completion' | 'text'
 export interface Metric {
   id: string
+  fieldId?: string
   kind: Kind
   label: string
   unit: string
@@ -22,6 +23,8 @@ export interface Observation {
   at: number
   end?: number
 }
+
+export const timerMetricId = JSON.stringify(['timer', durationFieldId, 'min', false])
 interface TrackerCategory { id: string; fields?: CustomField[] }
 
 function groupBy<T, K>(items: T[], keyFor: (item: T) => K) {
@@ -47,7 +50,7 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
 
   function metric(kind: Kind, field: string, label: string, unit = '', additive = false, rating?: RatingScale) {
     const id = JSON.stringify([kind, field, unit, additive, ...(rating ? [ratingMeaning(rating)] : [])])
-    if (!metrics.has(id)) metrics.set(id, { id, kind, label, unit, additive, observations: [], rating })
+    if (!metrics.has(id)) metrics.set(id, { id, fieldId: field, kind, label, unit, additive, observations: [], rating })
     return metrics.get(id)!
   }
 
@@ -61,7 +64,8 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
       if (night) metric('sleep', '', 'Sleep').observations.push({ entry, value: 1, at: night.getTime() })
     }
     const duration = entry.values[durationFieldId]
-    if (source === 'timer' && typeof duration === 'number' && Number.isFinite(duration) && duration >= 0) {
+    const timed = !entry.sleep && typeof duration === 'number' && Number.isFinite(duration) && duration >= 0
+    if (timed) {
       const timer = metric('timer', durationFieldId, 'Timer', 'min')
       const intervals = entry.activeIntervals ?? []
       const measured = intervals.reduce((sum, interval) => sum + interval.end - interval.start, 0)
@@ -73,7 +77,7 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
         timer.observations.push({ entry, at, value: duration })
       }
     }
-    let classified = source === 'timer' || Boolean(entry.sleep)
+    let classified = timed || source === 'timer' || Boolean(entry.sleep)
     for (const [id, raw] of Object.entries(entry.values)) {
       if (id === durationFieldId) continue
       const field = category?.fields?.find((item) => item.id === id)
@@ -100,6 +104,7 @@ export function resolveMetrics(entries: Entry[], categories: TrackerCategory[], 
   }
 
   for (const shortcut of shortcuts) {
+    if (shortcut.actionId === 'timer') metric('timer', durationFieldId, 'Timer', 'min')
     if (!kinds.includes(shortcut.actionId)) continue
     const field = categoryById.get(shortcut.categoryId)?.fields?.find(({ id }) => id === shortcut.fieldId)
     const unit = field?.type === 'duration' ? 'min' : field?.unit ?? shortcut.unit

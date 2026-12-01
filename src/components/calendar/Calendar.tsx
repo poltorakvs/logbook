@@ -9,6 +9,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { durationFieldId, formatDuration, type Entry, type EntryDraft } from '../../core/entries'
 import { entryRepository } from '../../storage/repository'
 import { EntryEditor } from '../entries/EntryEditor'
+import { sleepDuration } from '../../core/sleep'
+import { ratingText } from '../../core/ratings'
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const views = ['month', 'week', 'day'] as const
@@ -189,9 +191,16 @@ export function Calendar() {
                   <span className="duration">{formatDuration(entry.values[durationFieldId])}</span>
                   <ChevronRight className="activity-chevron" size={16} aria-hidden="true" />
                 </summary>
-                {Object.entries(entry.values).filter(([id]) => id !== durationFieldId).map(([id, value]) => (
-                  <p className="entry-notes" key={id}>{category?.fields?.find((field) => field.id === id)?.name ?? id}: {String(value)} {entry.units?.[id]}</p>
-                ))}
+                {entry.sleep && <p className="entry-notes">
+                  {entry.sleep.bed.local.slice(11, 16)}–{entry.sleep.wake.local.slice(11, 16)} · {formatDuration(sleepDuration(entry.sleep).timeInBed)} in bed
+                  {sleepDuration(entry.sleep).estimate !== undefined && ' · ' + formatDuration(sleepDuration(entry.sleep).estimate) + ' reported or estimated sleep'}
+                </p>}
+                {Object.entries(entry.values).filter(([id]) => id !== durationFieldId).map(([id, value]) => {
+                  const scale = entry.ratingScales?.[id]
+                  return <p className="entry-notes" key={id}>{category?.fields?.find((field) => field.id === id)?.name ?? id}: {
+                    scale && typeof value === 'number' ? ratingText(scale, value) : String(value)
+                  } {entry.units?.[id]}</p>
+                })}
                 {entry.notes && <p className="entry-notes">{entry.notes}</p>}
                 <div className="activity-actions">
                   <button className="today-button" onClick={() => setEditor(entry)}>Edit entry</button>

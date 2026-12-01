@@ -42,6 +42,10 @@ export function SecondaryStats({ metric, range, now, summary, value, categories,
       }))} />
     </details>
   }
+  if (metric.kind === 'measurement' && metric.additive) return <details className="analytics-card analytics-details">
+    <summary>More statistics</summary>
+    <dl><div><dt>Total</dt><dd>{value(summary.sum)}</dd></div></dl>
+  </details>
   if (metric.kind !== 'timer' && metric.kind !== 'counter') return null
   const counters = metric.kind === 'counter'
   const today = aggregate(metric.kind, observationsIn(metric.observations, { start: startOfDay(now), end: now }))
@@ -89,7 +93,7 @@ export function SecondaryStats({ metric, range, now, summary, value, categories,
         <Breakdown value={String} rows={['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
           .flatMap((label) => weekday.has(label) ? [{ label, value: weekday.get(label)!, color }] : [])} />
       </details>}
-      {byBranch && <details className="analytics-card analytics-details" open>
+      {byBranch && <details className="analytics-card analytics-details">
         <summary>Duration by category</summary>
         <Breakdown value={value} rows={[...byBranch].sort(([, a], [, b]) => b - a).map(([id, value]) => ({
           label: (byId.get(id)?.name ?? 'Unknown category') + (id === category?.id ? ' (direct entries)' : ''),

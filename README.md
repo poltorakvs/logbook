@@ -130,3 +130,31 @@ UTC offset for each event and uses elapsed time for durations. When entering a
 time from another time zone or a repeated hour during a clock change, enter the
 event's UTC offset in minutes. Enter estimated onset and any awake periods, or
 report actual minutes, to include a session in the sleep-duration statistics.
+
+### Habit tracking and time analytics
+
+Use category fields to define what you want to record, then add shortcuts from
+**Quick Log → Edit**. The same configurations work with category names and
+icons of your choice.
+
+| What to track | Suggested configuration |
+| --- | --- |
+| Cigarettes, snus or cannabis | Counter for quantity, with an optional rating or numerical measurement for strength or portion. Each log stores its observation time. |
+| Alcohol or junk food | Log an occurrence or use a quantity field for recorded units. Add separate ratings for portion and, if useful, perceived nutritional quality. |
+| Private activities, social media and similar sessions | Timer shortcut for duration and frequency. |
+| Reading | Timer plus an optional numerical field for pages read. |
+| Gym | Timer plus integer fields for exercises and sets, and an effort rating. |
+| Studying | Timer in a subject subcategory, with an optional effectiveness rating. |
+| Sleep | Sleep shortcut with optional quality rating. |
+
+For a quantity shortcut with an optional rating, enable **Offer optional
+details after logging**. For a numerical field beyond the main quantity, use
+**Multi-field entry** or edit the observation from the calendar. **Open Quick
+Log on launch** is available in Quick Log edit mode. Use **Add details** on timer
+shortcuts during a session or after finishing.
+
+In Analytics, **Overview · time allocation** compares selected category
+branches. The breakdown uses summed session duration. **Elapsed tracked time**
+uses the union of recorded active intervals. **Time Projection** appears in
+timer analytics. It defaults to the last 30 days and averages over days with
+recordings.

@@ -1,6 +1,7 @@
 import { format } from 'date-fns'
 import { durationFieldId, newEntryId, type Entry, type FieldValue } from './entries.ts'
 import type { ActiveInterval } from './entries.ts'
+import type { RatingScale } from './ratings.ts'
 
 export interface TimerDetails {
   title: string
@@ -16,6 +17,8 @@ export interface ActiveTimer extends TimerDetails {
   accumulatedMs: number
   resumedAt: number | null
   activeIntervals?: ActiveInterval[]
+  values?: Record<string, FieldValue>
+  ratingScales?: Record<string, RatingScale>
 }
 
 export type TimerChange =

@@ -167,7 +167,8 @@ function TimerSession({ timer, category, categoriesReady, onStatus }: {
               <input name="duration" type="number" inputMode="numeric" min="0" step="1"
                 defaultValue={Math.floor(timer.accumulatedMs / 1000)} required />
             </label>
-            {fields.map((field) => <CustomFieldInput key={field.id} field={field} required={Boolean(field.required)} />)}
+            {fields.map((field) => <CustomFieldInput key={field.id} field={field}
+              value={timer.values?.[field.id]} required={Boolean(field.required)} />)}
             <div className="timer-actions">
               <button className="today-button" type="button" onClick={() => setReview(false)}>Back</button>
               <button className="today-button" type="submit" disabled={!categoriesReady}>Save session</button>

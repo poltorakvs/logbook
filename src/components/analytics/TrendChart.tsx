@@ -6,12 +6,13 @@ import type { Granularity } from '../../core/analytics/ranges'
 
 interface Bucket { start: Date; value: number | null; entries: Entry[] }
 
-export function TrendChart({ buckets, granularity, color, bars, valueLabel, rolling }: {
+export function TrendChart({ buckets, granularity, color, bars, valueLabel, detailLabel = valueLabel, rolling }: {
   buckets: Bucket[]
   granularity: Granularity
   color: string
   bars: boolean
   valueLabel: (value: number) => string
+  detailLabel?: (value: number) => string
   rolling?: (number | null)[]
 }) {
   const [selected, setSelected] = useState<number>()
@@ -37,7 +38,7 @@ export function TrendChart({ buckets, granularity, color, bars, valueLabel, roll
             <XAxis dataKey="id" tickFormatter={label} minTickGap={24} tick={{ fill: 'var(--muted)', fontSize: 11 }} />
             <YAxis width={64} tickFormatter={valueLabel} tick={{ fill: 'var(--muted)', fontSize: 11 }} />
             <Tooltip labelFormatter={(id) => exactLabel(Number(id))}
-              formatter={(value) => typeof value === 'number' ? valueLabel(value) : ''}
+              formatter={(value) => typeof value === 'number' ? detailLabel(value) : ''}
               contentStyle={{ background: 'var(--surface)', borderColor: 'var(--line)', borderRadius: 8 }}
               labelStyle={{ color: 'var(--accent)' }} />
             {bars
@@ -61,7 +62,7 @@ export function TrendChart({ buckets, granularity, color, bars, valueLabel, roll
       </label>
       {bucket && (
         <div className="analytics-interval">
-          <h3>{exactLabel(bucket.start.getTime())} · {bucket.value === null ? 'No observations' : valueLabel(bucket.value)}</h3>
+          <h3>{exactLabel(bucket.start.getTime())} · {bucket.value === null ? 'No observations' : detailLabel(bucket.value)}</h3>
           {bucket.entries.map((entry) => (
             <article className="quick-recent-row" key={entry.id}><div>
               <strong>{entry.title}</strong>

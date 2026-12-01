@@ -59,6 +59,6 @@ export function ratingColor(scale: RatingScale, value: number) {
 }
 
 export function ratingMeaning(scale: RatingScale) {
-  return JSON.stringify([scale.min, scale.max, scale.step, scale.interpretation,
+  return JSON.stringify([scale.min, scale.max, scale.step, scale.precision, scale.interpretation, scale.description,
     scale.labels.map(({ from, to, text }) => [from, to, text])])
 }

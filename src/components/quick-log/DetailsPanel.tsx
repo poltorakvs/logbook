@@ -5,7 +5,7 @@ import { CustomFieldInput } from '../entries/CustomFieldInput'
 
 export function DetailsPanel({ fields, entry, onSave, onClose }: {
   fields: CustomField[]
-  entry?: Entry
+  entry?: { values?: Entry['values']; notes: string }
   onSave: (values: Record<string, FieldValue>, notes: string) => Promise<void>
   onClose: () => void
 }) {
@@ -35,7 +35,7 @@ export function DetailsPanel({ fields, entry, onSave, onClose }: {
   return <form className="quick-details" onSubmit={(event) => void submit(event)}>
     <fieldset disabled={busy}>
       <legend>{entry ? 'Add details' : 'Log entry'}</legend>
-      {fields.map((field) => <CustomFieldInput key={field.id} field={field} value={entry?.values[field.id]}
+      {fields.map((field) => <CustomFieldInput key={field.id} field={field} value={entry?.values?.[field.id]}
         required={!entry && Boolean(field.required)} useDefault={!entry} />)}
       <label>Notes<textarea name="notes" rows={2} defaultValue={entry?.notes} /></label>
       <div className="quick-controls">

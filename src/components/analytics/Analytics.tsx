@@ -5,10 +5,10 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { entryRepository } from '../../storage/repository'
 import { useCategories } from '../calendar/useCategories'
 import { comparisonRanges, dateFromInput, defaultGranularity, localDate, moveAnchor, periods, rangeFor, type Granularity, type Period } from '../../core/analytics/ranges'
-import { bucketSeries, periodChange, resolveMetrics, rollingAverages, summarize, type Metric } from '../../core/analytics/metrics'
+import { aggregate, bucketSeries, observationsIn, periodChange, resolveMetrics, rollingAverages, summarize, timerMetricId, type Metric } from '../../core/analytics/metrics'
 import { TrendChart } from './TrendChart'
 import { SecondaryStats } from './SecondaryStats'
-import { ratingText } from '../../core/ratings'
+import { ratingMeaning, ratingText, standardRating } from '../../core/ratings'
 import { SleepAnalytics } from './SleepAnalytics'
 import { TimeOverview } from './TimeOverview'
 import { TimeProjection } from './TimeProjection'
@@ -106,18 +106,17 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
   const granularity = granularityOverride && granularities.includes(granularityOverride)
     ? granularityOverride : range ? defaultGranularity(period, range) : 'Day'
   const summaryRange = range && range.start < now ? { start: range.start, end: new Date(Math.min(+range.end, +now)) } : range
-  const summary = metric && summaryRange ? summarize(metric, summaryRange) : undefined
-  const buckets = metric && range ? bucketSeries(metric, range, granularity) : []
+  const chartMetric = !overview && metric?.kind !== 'sleep' ? metric : undefined
+  const summary = chartMetric && summaryRange ? summarize(chartMetric, summaryRange) : undefined
+  const buckets = chartMetric && range ? bucketSeries(chartMetric, range, granularity) : []
   const comparable = metric?.kind === 'counter' || metric?.kind === 'timer'
   const comparison = (comparable || overview) && range ? comparisonRanges(period, range, now) : undefined
-  const change = metric && comparison ? periodChange(metric, comparison.current, comparison.previous) : undefined
+  const change = chartMetric && comparison ? periodChange(chartMetric, comparison.current, comparison.previous) : undefined
   const changeLabel = change?.percent == null ? '—' : (change.percent > 0 ? '+' : '') + number.format(change.percent) + '%'
-  const rolling = comparable && metric && range && granularity === 'Day' && rollingDays
-    ? rollingAverages(metric, range, rollingDays) : undefined
+  const rolling = comparable && chartMetric && range && granularity === 'Day' && rollingDays
+    ? rollingAverages(chartMetric, range, rollingDays) : undefined
   const formatter = metric ? valueFormatter(metric) : number.format
   const value = (n: number | null | undefined) => n == null ? '—' : formatter(n)
-  const children = categories?.filter(({ parentId }) => parentId === (category?.id ?? null)) ?? []
-  const byParent = category?.parentId ?? ''
   const dateLabel = range && (days === 1 ? format(range.start, 'EEE, MMM d, yyyy')
     : format(range.start, 'MMM d, yyyy') + ' – ' + format(addDays(range.end, -1), 'MMM d, yyyy'))
 
@@ -161,11 +160,6 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
             {categories?.map((item) => <option key={item.id} value={item.id}>{item.path.join(' / ')}</option>)}
           </select>
         </label>
-        {!overview && (category || children.length > 0) && <div className="analytics-branches">
-          {category && <button className="today-button" onClick={() => selectCategory(byParent)}>Up one level</button>}
-          {children.map((child) => <button key={child.id} className="today-button" onClick={() => selectCategory(child.id)}
-            style={{ borderColor: child.color }}>{child.name}</button>)}
-        </div>}
         <div className="analytics-periods" role="group" aria-label="Period">
           {periods.map((item) => (
             <button key={item} className="today-button" aria-pressed={item === period} onClick={() => {
@@ -193,7 +187,16 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
           <button className="today-button analytics-current" onClick={() => setAnchor(now)}>Jump to current period</button>}
         {!overview && metrics.length > 1 && <label className="analytics-inline">Tracker or field
           <select value={metric?.id ?? ''} onChange={(event) => setMetric(event.target.value)}>
-            {metrics.map((item) => <option key={item.id} value={item.id}>{item.label} · {item.kind}{item.unit && item.kind !== 'timer' ? ' · ' + item.unit : ''}</option>)}
+            {metrics.map((item) => {
+              const scale = item.rating
+              const fields = scale ? categories?.flatMap(({ fields }) =>
+                fields?.filter((field) => field.type === 'rating' && field.id === item.fieldId) ?? []) : []
+              const current = scale && fields?.some((field) => ratingMeaning(field.rating ?? standardRating) === ratingMeaning(scale))
+              const last = scale && item.observations.reduce((latest, { at }) => Math.max(latest, at), -Infinity)
+              const suffix = scale ? ` · ${scale.min}–${scale.max}${current ? '' : Number.isFinite(last) ? ' · through ' + format(last!, 'MMM d, yyyy') : ' · archived'}` :
+                item.unit && item.kind !== 'timer' ? ' · ' + item.unit : ''
+              return <option key={item.id} value={item.id}>{item.label} · {item.kind === 'intensity' ? 'rating' : item.kind}{suffix}</option>
+            })}
           </select>
         </label>}
       </section>
@@ -202,7 +205,7 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
       {stored && categories && !overview && !metric && <p className="empty">No tracker observations for this category yet.</p>}
       {overview && categories && stored && summaryRange && <TimeOverview metric={metric} categories={categories}
         timerCategoryIds={stored.shortcuts.filter(({ actionId }) => actionId === 'timer').map(({ categoryId }) => categoryId)}
-        range={summaryRange} comparison={comparison} onCategory={selectCategory} />}
+        range={summaryRange} comparison={comparison} onCategory={(id) => { selectCategory(id); setMetric(timerMetricId) }} />}
       {metric?.kind === 'sleep' && range && <SleepAnalytics metric={metric} range={range} color={category?.color ?? '#a5b4fc'} />}
       {!overview && metric && metric.kind !== 'sleep' && range && summary && <>
         <div className="analytics-summary">
@@ -220,7 +223,8 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
             </label>
           </div>
           <TrendChart key={metric.id} buckets={buckets} granularity={granularity} color={category?.color ?? '#a5b4fc'}
-            valueLabel={formatter} bars={metric.kind !== 'intensity' && metric.kind !== 'measurement'} rolling={rolling} />
+            valueLabel={formatter} detailLabel={metric.rating ? (value) => ratingText(metric.rating!, value) : undefined}
+            bars={metric.kind !== 'intensity' && metric.kind !== 'measurement'} rolling={rolling} />
         </section>
         {comparable && granularity === 'Day' && <details className="analytics-card analytics-details">
           <summary>Rolling averages</summary>
@@ -243,6 +247,17 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
         </details>}
         {summaryRange && <SecondaryStats metric={metric} range={summaryRange} now={now}
           summary={summary} value={value} categories={categories ?? []} category={category} />}
+        {comparable && summaryRange && metrics.some(({ kind }) => kind === 'intensity') &&
+          <details className="analytics-card analytics-details">
+            <summary>Additional ratings</summary>
+            <dl>{metrics.filter(({ kind }) => kind === 'intensity').map((rating) => {
+              const average = aggregate('intensity', observationsIn(rating.observations, summaryRange))
+              return <div key={rating.id}><dt>
+                <button className="today-button" onClick={() => setMetric(rating.id)}>{rating.label}
+                  {rating.rating && ` · ${rating.rating.min}–${rating.rating.max}`}</button>
+              </dt><dd>{average === null ? '—' : number.format(average)} average</dd></div>
+            })}</dl>
+          </details>}
         {metric.kind === 'timer' && summaryRange && <TimeProjection metric={metric} range={summaryRange} now={now} />}
       </>}
     </main>

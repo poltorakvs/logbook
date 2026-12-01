@@ -8,6 +8,7 @@ import { useCategories } from '../calendar/useCategories'
 import { EntryEditor } from '../entries/EntryEditor'
 import { TimerDetailsEditor } from '../timer/TimerDetailsEditor'
 import { SettingsBack } from './SettingsBack'
+import { ratingText } from '../../core/ratings'
 
 const pageSize = 8
 
@@ -89,7 +90,10 @@ export function RecentActivity({ timersOnly = false }: { timersOnly?: boolean })
               {Object.entries(entry.values).map(([id, value]) => {
                 if (id === durationFieldId) return <small key={id}>Duration · {formatDuration(value)}</small>
                 const unit = entry.units?.[id] ?? ''
-                return <small key={id}>{category?.fields?.find((field) => field.id === id)?.name ?? id}: {String(value)} {unit}</small>
+                const scale = entry.ratingScales?.[id]
+                return <small key={id}>{category?.fields?.find((field) => field.id === id)?.name ?? id}: {
+                  scale && typeof value === 'number' ? ratingText(scale, value) : String(value)
+                } {unit}</small>
               })}
               {entry.notes && <p className="entry-notes">{entry.notes}</p>}
             </div>

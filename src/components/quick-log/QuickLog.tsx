@@ -25,7 +25,7 @@ export function QuickLog({ timers }: { timers?: ActiveTimer[] }) {
   const [error, setError] = useState('')
   const [now, setNow] = useState(() => new Date())
   const [launch, setLaunch] = useState(() => quickLogOnLaunch())
-  const [details, setDetails] = useState<{ shortcutId: string; entry?: Entry }>()
+  const [details, setDetails] = useState<{ shortcutId: string; entry?: Entry; timerId?: string }>()
   const [busyTimer, setBusyTimer] = useState<string>()
   const data = useLiveQuery(async () => {
     try {
@@ -149,15 +149,20 @@ export function QuickLog({ timers }: { timers?: ActiveTimer[] }) {
               const isTimer = action?.control === 'timer'
               const isSleep = action?.control === 'sleep'
               const timer = isTimer ? timers?.find(({ shortcutId }) => shortcutId === shortcut.id) : undefined
+              const needsReview = timer && category?.fields?.some((field) => field.required &&
+                !Object.hasOwn(timer.values ?? {}, field.id) && field.rating?.defaultValue === undefined)
               const observations = entries.filter((entry) => entry.categoryId === shortcut.categoryId &&
-                (isSleep ? Boolean(entry.sleep) : isTimer ? entry.activityType === 'timer' && Object.hasOwn(entry.values, durationFieldId) :
+                (isSleep ? Boolean(entry.sleep) : isTimer ? !entry.sleep && Object.hasOwn(entry.values, durationFieldId) :
                   Object.hasOwn(entry.values, shortcut.fieldId) && (entry.units?.[shortcut.fieldId] ?? '') === unit))
-              const last = observations.reduce<Entry | undefined>((latest, entry) => !latest || entry.timestamp > latest.timestamp ? entry : latest, undefined)
+              const timeOf = (entry: Entry) => entry.endedAt ?? entry.timestamp
+              const last = observations.reduce<Entry | undefined>((latest, entry) =>
+                !latest || timeOf(entry) > timeOf(latest) ? entry : latest, undefined)
               const total = action?.total?.(shortcut, observations.filter((entry) => entry.date === today))
               const lastValue = last?.values[shortcut.fieldId]
               const lastScale = last && last.ratingScales?.[shortcut.fieldId]
               const panel = details?.shortcutId === shortcut.id ? details : undefined
-              const detailFields = category?.fields?.filter(({ id, type }) => !panel?.entry ||
+              const detailCategory = categories.find(({ id }) => id === (panel?.entry?.categoryId ?? timer?.categoryId)) ?? category
+              const detailFields = detailCategory?.fields?.filter(({ id, type }) => !panel?.entry ||
                 (id !== shortcut.fieldId && (isTimer || type === 'rating'))) ?? []
               return (
                 <article className="shortcut-card" data-compact={shortcut.compact} key={shortcut.id}>
@@ -179,17 +184,24 @@ export function QuickLog({ timers }: { timers?: ActiveTimer[] }) {
                     </> : isSleep ? <SleepControls categoryId={shortcut.categoryId}
                       fields={category?.fields ?? []} latest={last} pending={data?.pendingSleep.find(({ categoryId }) => categoryId === shortcut.categoryId)}
                       offerDetails={shortcut.followUp} onLogged={(entry) => logged(shortcut, entry)} /> : isTimer ? <>
-                      <button className="today-button" disabled={!timers || Boolean(busyTimer)}
-                        onClick={() => void toggleTimer(shortcut, Date.now(), timer)}>{timer ? 'Finish' : 'Start'}</button>
-                      {timer && <a className="today-button activity-link" href="#timer">Session details</a>}
+                      {!needsReview && <button className="today-button" disabled={!timers || Boolean(busyTimer)}
+                        onClick={() => void toggleTimer(shortcut, Date.now(), timer)}>{timer ? 'Finish' : 'Start'}</button>}
+                      {timer && <button className="today-button" onClick={() => setDetails({ shortcutId: shortcut.id, timerId: timer.id })}>Add details</button>}
                       {!timer && last && <button className="today-button" onClick={() => setDetails({ shortcutId: shortcut.id, entry: last })}>Add details</button>}
                     </> : action?.control === 'form' ?
                       <button className="today-button" onClick={() => setDetails({ shortcutId: shortcut.id })}>Log</button> :
                       <ActionControls shortcut={{ ...shortcut, unit }} field={field} onLog={(input) => log(shortcut, input)} />}
                   </div>
-                  {!editing && panel && <DetailsPanel key={panel.entry?.id ?? 'new'} fields={detailFields} entry={panel.entry}
+                  {!editing && panel && (!panel.timerId || timer?.id === panel.timerId) &&
+                    <DetailsPanel key={panel.entry?.id ?? panel.timerId ?? 'new'} fields={detailFields}
+                    entry={panel.entry ?? (panel.timerId ? timer : undefined)}
                     onClose={() => setDetails((current) => current === panel ? undefined : current)}
                     onSave={async (values: Record<string, FieldValue>, notes) => {
+                      if (panel.timerId) {
+                        await entryRepository.updateActiveTimerFields(panel.timerId, values, notes)
+                        setMessage('Saved details for ' + shortcut.name)
+                        return
+                      }
                       if (!panel.entry) {
                         logged(shortcut, await entryRepository.logShortcut(shortcut, '', new Date(), values, notes))
                         return
