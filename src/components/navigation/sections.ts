@@ -1,5 +1,7 @@
 ﻿import { BarChart3, CalendarDays, Plus, Settings, Timer } from 'lucide-react'
 
+import { readBackupPreferences, setPreference } from '../../storage/backupPreferences'
+
 export const sections = [
   { id: 'calendar', label: 'Calendar', icon: CalendarDays },
   { id: 'quick-log', label: 'Quick Log', icon: Plus },
@@ -15,8 +17,8 @@ export function currentSection(hash: string) {
 
 export function quickLogOnLaunch(value?: boolean) {
   try {
-    if (value !== undefined) localStorage.setItem('logbook.quickLogOnLaunch', String(value))
-    return localStorage.getItem('logbook.quickLogOnLaunch') === 'true'
+    if (value !== undefined) setPreference('quickLogOnLaunch', value)
+    return readBackupPreferences().quickLogOnLaunch ?? false
   } catch {
     return false
   }

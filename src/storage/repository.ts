@@ -8,6 +8,7 @@ import { quickActions, type ActionInput, type Shortcut } from '../core/quickActi
 import { categoryOptions, categoryRecords, type Category } from '../components/calendar/categories.ts'
 import { openDatabase } from './database.ts'
 import { sampleEntries } from './sampleEntries.ts'
+import { createBackupRepository } from './backups.ts'
 import { ratingValues, standardRating, validateRating, type RatingScale } from '../core/ratings.ts'
 import { captureSleepMoment, validateSleep, type SleepRecord } from '../core/sleep.ts'
 
@@ -53,6 +54,7 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
   }
 
   return {
+    ...createBackupRepository(db),
     pendingSleep: () => db.pendingSleep.toArray(),
     async startSleep(categoryId: string, now = new Date()) {
       return db.transaction('rw', db.pendingSleep, db.categories, async () => {

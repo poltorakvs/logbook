@@ -475,3 +475,24 @@ a.settings-row:hover { background: var(--surface); }
   font-size: 0.75rem;
   margin-block: 0.5rem;
 }
+
+.backups > section,
+.backup-review,
+.backup-review fieldset {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.backups input[type="file"] {
+  display: block;
+  width: 100%;
+  margin-block-start: 0.4rem;
+}
+
+.backup-review {
+  overflow-wrap: anywhere;
+}
+
+.backup-review button {
+  justify-self: start;
+}

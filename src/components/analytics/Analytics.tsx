@@ -13,7 +13,8 @@ import { SleepAnalytics } from './SleepAnalytics'
 import { TimeOverview } from './TimeOverview'
 import { TimeProjection } from './TimeProjection'
 
-const preferenceKey = 'logbook.analytics'
+import { readBackupPreferences, setPreference } from '../../storage/backupPreferences'
+
 const overviewId = 'time-overview'
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
 function duration(minutes: number) {
@@ -30,13 +31,13 @@ function valueFormatter(metric: Metric) {
 
 function readPreferences() {
   try {
-    const stored = JSON.parse(localStorage.getItem(preferenceKey) ?? '{}')
+    const stored = readBackupPreferences().analytics
     return {
-      category: typeof stored.category === 'string' ? stored.category : '',
-      period: periods.includes(stored.period) ? stored.period as Period : 'Week' as Period,
-      anchor: typeof stored.anchor === 'string' ? dateFromInput(stored.anchor) : undefined,
-      from: typeof stored.from === 'string' ? stored.from : '',
-      to: typeof stored.to === 'string' ? stored.to : '',
+      category: stored?.category ?? '',
+      period: stored?.period ?? 'Week' as Period,
+      anchor: stored ? dateFromInput(stored.anchor) : undefined,
+      from: stored?.from ?? '',
+      to: stored?.to ?? '',
     }
   } catch {
     return { category: '', period: 'Week' as Period, anchor: undefined, from: '', to: '' }
@@ -66,7 +67,7 @@ export function Analytics({ initialCategory }: { initialCategory?: string }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(preferenceKey, JSON.stringify({ category: categoryId, period, anchor: localDate(anchor), from, to }))
+      setPreference('analytics', { category: categoryId, period, anchor: localDate(anchor), from, to })
     } catch {
       // Preferences are optional when browser storage is unavailable.
     }

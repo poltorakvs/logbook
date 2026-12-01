@@ -5,18 +5,14 @@ import type { Range } from '../../core/analytics/ranges'
 import { summarizeAllocation } from '../../core/analytics/timeAllocation'
 import type { CategoryOption } from '../calendar/categories'
 
-const key = 'logbook.analytics.overviewCategories'
+import { readBackupPreferences, setPreference } from '../../storage/backupPreferences'
+
 const emptyMetric: Metric = { id: '', kind: 'timer', label: 'Timer', unit: 'min', additive: true, observations: [] }
 const duration = (minutes: number | undefined) => formatDuration(minutes) || '—'
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 })
 
 function loadSelection() {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
-    return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : null
-  } catch {
-    return null
-  }
+  return readBackupPreferences().overviewCategories ?? null
 }
 
 export function TimeOverview({ metric = emptyMetric, categories, timerCategoryIds, range, comparison, onCategory }: {
@@ -41,7 +37,7 @@ export function TimeOverview({ metric = emptyMetric, categories, timerCategoryId
   useEffect(() => {
     if (!saved) return
     try {
-      localStorage.setItem(key, JSON.stringify(saved))
+      setPreference('overviewCategories', saved)
     } catch {
       // Browser settings may disable persistence.
     }

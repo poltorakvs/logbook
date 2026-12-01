@@ -158,3 +158,24 @@ branches. The breakdown uses summed session duration. **Elapsed tracked time**
 uses the union of recorded active intervals. **Time Projection** appears in
 timer analytics. It defaults to the last 30 days and averages over days with
 recordings.
+
+### Backups
+
+Open **Settings → Backups → Prepare backup**, then choose **Download JSON**.
+On devices with file sharing, **Save or share…** opens the system share sheet
+where you can choose **Save to Files** if available. The file contains readable
+JSON, including entry titles and notes. Store it somewhere you control.
+
+To restore, select a Logbook backup file and review its contents summary.
+
+- **Merge** adds records with new IDs and keeps existing records and
+  preferences. It skips conflicting records and reports how many it skipped.
+- **Replace** clears the current stored records and restores the file's
+  records and preferences after confirmation. Export the current data first
+  if you want to keep a separate copy.
+
+Backups include entries, saved category definitions, shortcuts, active timers,
+unfinished sleep sessions and supported preferences. Timer timestamps are
+preserved, so a timer that was running at export continues to measure elapsed
+time when restored. Clearing browser data or changing the site address can make
+the original database inaccessible. Keep a backup file outside the browser.
