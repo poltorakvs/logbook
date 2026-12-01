@@ -5,6 +5,33 @@ import Dexie, { liveQuery } from 'dexie'
 import { quickActions } from '../src/core/quickActions.ts'
 import { openDatabase } from '../src/storage/database.ts'
 import { createEntryRepository } from '../src/storage/repository.ts'
+import { standardRating } from '../src/core/ratings.ts'
+
+test('timer shortcuts start once, coexist with counters and accept details after finishing', async (context) => {
+  const db = openDatabase(crypto.randomUUID())
+  context.after(() => db.delete())
+  const repository = createEntryRepository(db)
+  await repository.saveCategory({ id: 'session', parentId: null, name: 'Session', color: '#ffffff',
+    fields: [{ id: 'effort', name: 'Effort', type: 'rating', rating: { ...standardRating, min: 0 } }] })
+  const now = new Date(2025, 0, 5, 10, 5, 30, 123).getTime()
+  const details = { title: 'Session', notes: '', shortcutId: 'start' }
+  const timers = await Promise.all([repository.startTimer('session', details, now), repository.startTimer('session', details, now)])
+  assert.equal(timers[0].id, timers[1].id)
+  const count = await repository.logShortcut({ name: 'Counter', categoryId: 'personal', actionId: 'counter',
+    fieldId: 'quantity', amounts: [3], unit: '' }, 3, new Date(now + 10))
+  assert.equal(count.timestamp, now + 10)
+  assert.equal(count.values.quantity, 3)
+  assert.equal((await repository.activeTimers()).length, 1)
+  const session = await repository.finishTimer(timers[0].id, {}, undefined, now + 120_000, true)
+  assert.equal(session.values['duration-minutes'], 2)
+  assert.equal(Object.hasOwn(session.values, 'effort'), false)
+  await repository.updateEntryDetails(session.id, ['effort'], { effort: 0 }, 'Added later')
+  const saved = (await repository.list()).find(({ id }) => id === session.id)
+  assert.equal(saved.timestamp, now)
+  assert.equal(saved.activeIntervals.length, 1)
+  assert.equal(saved.values.effort, 0)
+  assert.equal((await repository.activeTimers()).length, 0)
+})
 
 test('Quick Log upgrades existing storage and preserves individually logged counters', { timeout: 5000 }, async (context) => {
   const name = crypto.randomUUID()

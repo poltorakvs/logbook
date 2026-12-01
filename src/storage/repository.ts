@@ -8,7 +8,7 @@ import { quickActions, type ActionInput, type Shortcut } from '../core/quickActi
 import { categoryOptions, categoryRecords, type Category } from '../components/calendar/categories.ts'
 import { openDatabase } from './database.ts'
 import { sampleEntries } from './sampleEntries.ts'
-import { standardRating, validateRating, type RatingScale } from '../core/ratings.ts'
+import { ratingValues, standardRating, validateRating, type RatingScale } from '../core/ratings.ts'
 import type { CustomField } from '../core/fields.ts'
 
 function ratingSnapshots(fields: CustomField[], values: Record<string, FieldValue>, existing?: Entry) {
@@ -21,6 +21,14 @@ function ratingSnapshots(fields: CustomField[], values: Record<string, FieldValu
       !snapshots.has(field.id)) snapshots.set(field.id, field.rating ?? standardRating)
   }
   return snapshots.size ? Object.fromEntries(snapshots) : undefined
+}
+
+function applyRatingDefaults(fields: CustomField[], values: Record<string, FieldValue>) {
+  for (const field of fields) {
+    if (field.type === 'rating' && field.rating?.defaultValue !== undefined && !Object.hasOwn(values, field.id)) {
+      Object.defineProperty(values, field.id, { value: field.rating.defaultValue, enumerable: true, writable: true })
+    }
+  }
 }
 
 export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
@@ -47,6 +55,10 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
     activeTimers: () => db.activeTimers.orderBy('startedAt').toArray(),
     async startTimer(categoryId: string, details: TimerDetails, now = Date.now()) {
       return db.transaction('rw', db.activeTimers, db.categories, async () => {
+        if (details.shortcutId) {
+          const existing = await db.activeTimers.filter(({ shortcutId }) => shortcutId === details.shortcutId).first()
+          if (existing) return existing
+        }
         const category = categoryRecords(await db.categories.toArray()).find(({ id }) => id === categoryId)
         if (!category) throw new Error('Choose a category.')
         const timer = startTimer(categoryId, details, now)
@@ -78,12 +90,15 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
         })
       })
     },
-    async finishTimer(id: string, values: Record<string, FieldValue>, durationSeconds?: number, now = Date.now()) {
+    async finishTimer(id: string, values: Record<string, FieldValue>, durationSeconds?: number, now = Date.now(), immediate = false) {
       return db.transaction('rw', db.activeTimers, db.entries, db.categories, async () => {
-        const timer = await activeTimer(id)
+        const stored = await activeTimer(id)
+        const timer = immediate ? changeTimer(stored, { type: 'pause' }, now) : stored
         const category = categoryRecords(await db.categories.toArray()).find(({ id }) => id === timer.categoryId)
         const checkedValues: Record<string, FieldValue> = Object.create(null)
         const units: Record<string, string> = Object.create(null)
+        if (immediate) values = Object.assign(Object.create(null), values)
+        if (immediate) applyRatingDefaults(category?.fields ?? [], values)
         for (const field of category?.fields ?? []) {
           const value = Object.hasOwn(values, field.id) ? values[field.id] : undefined
           validateFieldValue(field, value)
@@ -173,33 +188,68 @@ export function createEntryRepository(db: ReturnType<typeof openDatabase>) {
     async removeShortcut(id: string) {
       await db.shortcuts.delete(id)
     },
-    async logShortcut(shortcut: Shortcut, input: ActionInput, now = new Date()) {
+    async logShortcut(shortcut: Shortcut, input: ActionInput, now = new Date(), formValues?: Record<string, FieldValue>, notes = '') {
       return db.transaction('rw', db.entries, db.categories, async () => {
-      const action = Object.hasOwn(quickActions, shortcut.actionId) ? quickActions[shortcut.actionId] : undefined
-      if (!action) throw new Error('This action is unavailable.')
-      const values = action.values(shortcut, input)
-      const category = await db.categories.get(shortcut.categoryId)
-      const field = category?.fields?.find(({ id }) => id === shortcut.fieldId)
-      if (field) validateFieldValue(field, values[field.id])
-      const unit = field ? fieldUnit(field) : shortcut.unit
-      const draft = saveEntryDraft({
-        categoryId: shortcut.categoryId,
-        title: shortcut.name,
-        date: format(now, 'yyyy-MM-dd'),
-        notes: '',
-        values,
-        units: { [shortcut.fieldId]: unit ?? '' },
-      }, undefined, now)
-      const entry = {
-        ...draft, activityType: shortcut.actionId, activityFieldId: shortcut.fieldId,
-        ratingScales: ratingSnapshots(category?.fields ?? [], values),
-      }
-      await db.entries.add(entry)
-      return entry
+        const action = Object.hasOwn(quickActions, shortcut.actionId) ? quickActions[shortcut.actionId] : undefined
+        if (!action || action.control === 'timer') throw new Error('This action is unavailable.')
+        const category = await db.categories.get(shortcut.categoryId)
+        const fields = category?.fields ?? []
+        const scale = action.control === 'scale' ? fields.find(({ id, type }) => id === shortcut.fieldId && type === 'rating')?.rating : undefined
+        const configured = scale ? { ...shortcut, amounts: ratingValues(scale) } : shortcut
+        const values: Record<string, FieldValue> = Object.assign(Object.create(null), action.values(configured, input))
+        const units: Record<string, string> = Object.create(null)
+        if (action.control === 'form') {
+          for (const field of fields) {
+            if (formValues && Object.hasOwn(formValues, field.id)) values[field.id] = formValues[field.id]
+          }
+        } else {
+          applyRatingDefaults(fields, values)
+          units[shortcut.fieldId] = shortcut.unit
+        }
+        for (const field of fields) {
+          const value = values[field.id]
+          if (action.control === 'form' || field.id === shortcut.fieldId || value !== undefined) validateFieldValue(field, value)
+          if (value !== undefined) units[field.id] = fieldUnit(field) ?? ''
+        }
+        const draft = saveEntryDraft({
+          categoryId: shortcut.categoryId, title: shortcut.name, date: format(now, 'yyyy-MM-dd'),
+          notes, values: { ...values }, units: { ...units },
+        }, undefined, now)
+        const entry = {
+          ...draft, activityType: action.control === 'form' ? 'entry' : shortcut.actionId,
+          activityFieldId: shortcut.fieldId || undefined, ratingScales: ratingSnapshots(fields, values),
+        }
+        await db.entries.add(entry)
+        return entry
       })
     },
     initialize,
     list: () => db.entries.orderBy('date').toArray(),
+    async updateEntryDetails(id: string, fieldIds: string[], updates: Record<string, FieldValue>, notes: string) {
+      return db.transaction('rw', db.entries, db.categories, async () => {
+        const entry = await db.entries.get(id)
+        if (!entry) throw new Error('This entry no longer exists.')
+        const category = await db.categories.get(entry.categoryId)
+        const fields = category?.fields ?? []
+        const values = { ...entry.values }
+        const units = { ...entry.units }
+        for (const field of fields) {
+          if (!fieldIds.includes(field.id)) continue
+          const value = Object.hasOwn(updates, field.id) ? updates[field.id] : undefined
+          if (value === (Object.hasOwn(values, field.id) ? values[field.id] : undefined)) continue
+          validateFieldValue(field, value)
+          if (value === undefined) {
+            delete values[field.id]
+            delete units[field.id]
+          } else {
+            Object.defineProperty(values, field.id, { value, enumerable: true, writable: true, configurable: true })
+            Object.defineProperty(units, field.id, { value: fieldUnit(field) ?? '', enumerable: true, writable: true, configurable: true })
+          }
+        }
+        await db.entries.put({ ...entry, values, units, notes, updatedAt: Date.now(),
+          ratingScales: ratingSnapshots(fields, values, entry) })
+      })
+    },
     async save(draft: EntryDraft, id?: string, observationTime?: string) {
       return db.transaction('rw', db.entries, db.categories, async () => {
         const existing = id ? await db.entries.get(id) : undefined

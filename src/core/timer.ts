@@ -5,6 +5,7 @@ import type { ActiveInterval } from './entries.ts'
 export interface TimerDetails {
   title: string
   notes: string
+  shortcutId?: string
 }
 
 export interface ActiveTimer extends TimerDetails {

@@ -9,5 +9,15 @@ export const sections = [
 ] as const
 
 export function currentSection(hash: string) {
+  if (!hash && quickLogOnLaunch()) return sections[1]
   return sections.find(({ id }) => hash === '#' + id) ?? sections[0]
+}
+
+export function quickLogOnLaunch(value?: boolean) {
+  try {
+    if (value !== undefined) localStorage.setItem('logbook.quickLogOnLaunch', String(value))
+    return localStorage.getItem('logbook.quickLogOnLaunch') === 'true'
+  } catch {
+    return false
+  }
 }

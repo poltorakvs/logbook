@@ -52,7 +52,7 @@ export default function App() {
         </div>
       )}
       <div hidden={section.id !== 'calendar'}><Calendar /></div>
-      {section.id === 'quick-log' && <QuickLog />}
+      {section.id === 'quick-log' && <QuickLog timers={timers} />}
       {section.id === 'settings' && <Settings page={subpage} />}
       {section.id === 'timer' && (
         <Timer timers={timers} loadError={Boolean(timerState?.error)} onRetry={() => setTimerRetry((value) => value + 1)} />

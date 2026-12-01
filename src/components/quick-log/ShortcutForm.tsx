@@ -31,7 +31,8 @@ export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
     const read = (name: string) => String(fields.get(name) ?? '').trim()
     const rawAmounts = read('amounts')
     const amounts = rawAmounts ? [...new Set(rawAmounts.split(',').map((value) => value.trim() ? Number(value) : NaN))] : []
-    if (!read('name') || !read('fieldId') || amounts.some((amount) => !Number.isFinite(amount) || (control === 'increments' && !amount))) {
+    if (!read('name') || (!['timer', 'form'].includes(control) && !read('fieldId')) ||
+      amounts.some((amount) => !Number.isFinite(amount) || (control === 'increments' && !amount))) {
       setError('Enter a name, a field ID and valid comma-separated values. Counter increments must be nonzero.')
       return
     }
@@ -47,6 +48,8 @@ export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
         color: read('color'),
         group: read('group'),
         compact: fields.has('compact'),
+        showRecency: fields.has('showRecency'),
+        followUp: fields.has('followUp'),
         actionId: read('action'),
         fieldId: read('fieldId'),
         unit: fieldUnitForShortcut(read('fieldId')) ?? read('unit'),
@@ -70,11 +73,11 @@ export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
         <label>Action<select name="action" value={actionId} onChange={(event) => setActionId(event.target.value)}>
           {Object.entries(quickActions).map(([id, action]) => <option key={id} value={id}>{action.label}</option>)}
         </select></label>
-        <label>Field ID<input name="fieldId" list="quick-log-field-ids" required defaultValue={shortcut?.fieldId ?? 'quantity'} />
+        {control !== 'timer' && control !== 'form' && <label>Field ID<input name="fieldId" list="quick-log-field-ids" required defaultValue={shortcut?.fieldId ?? 'quantity'} />
           <datalist id="quick-log-field-ids">
             {availableFields.map(({ id, name }) => <option key={id} value={id} label={name} />)}
           </datalist>
-        </label>
+        </label>}
         {(control === 'increments' || control === 'scale' || control === 'number') && (
           <label>{control === 'increments' ? 'Increments' : control === 'scale' ? 'Scale values' : 'Optional presets'}
             <input key={control} name="amounts" required={control !== 'number'}
@@ -82,12 +85,14 @@ export function ShortcutForm({ shortcut, order, onSave, onCancel }: {
                 control === 'increments' ? '1' : control === 'scale' ? '1, 2, 3, 4, 5' : ''} />
           </label>
         )}
-        <label>Unit<input name="unit" defaultValue={shortcut?.unit} /></label>
+        {control !== 'timer' && control !== 'form' && <label>Unit<input name="unit" defaultValue={shortcut?.unit} /></label>}
         {control === 'increments' && <label>Daily target or limit<input name="target" type="number" step="any" defaultValue={shortcut?.target} /></label>}
         <label>Icon<input name="icon" maxLength={12} defaultValue={shortcut?.icon} /></label>
         <label>Color<input name="color" type="color" defaultValue={shortcut?.color ?? '#5eead4'} /></label>
         <label>Group<input name="group" defaultValue={shortcut?.group} /></label>
         <label className="shortcut-check"><input name="compact" type="checkbox" defaultChecked={shortcut?.compact} />Compact card</label>
+        <label className="shortcut-check"><input name="showRecency" type="checkbox" defaultChecked={shortcut?.showRecency ?? !shortcut?.compact} />Show time since last observation</label>
+        {control !== 'form' && <label className="shortcut-check"><input name="followUp" type="checkbox" defaultChecked={shortcut?.followUp} />Offer optional details after logging</label>}
       </fieldset>
       {error && <p role="alert">{error}</p>}
       <div className="quick-controls">

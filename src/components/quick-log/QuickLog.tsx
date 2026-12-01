@@ -1,15 +1,21 @@
 ﻿import { useEffect, useState } from 'react'
-import { format, formatDistance } from 'date-fns'
+import { format, formatDistance, startOfDay } from 'date-fns'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { fieldUnit } from '../../core/fields'
-import type { Entry } from '../../core/entries'
+import { durationFieldId, formatDuration, type Entry, type FieldValue } from '../../core/entries'
+import type { ActiveTimer } from '../../core/timer'
 import { quickActions, type ActionInput, type Shortcut } from '../../core/quickActions'
 import { entryRepository } from '../../storage/repository'
 import { useCategories } from '../calendar/useCategories'
 import { ActionControls } from './ActionControls'
 import { ShortcutForm } from './ShortcutForm'
+import { DetailsPanel } from './DetailsPanel'
+import { quickLogOnLaunch } from '../navigation/sections'
+import { TimerClock } from '../timer/TimerClock'
+import { observationsIn, resolveMetrics } from '../../core/analytics/metrics'
+import { ratingText } from '../../core/ratings'
 
-export function QuickLog() {
+export function QuickLog({ timers }: { timers?: ActiveTimer[] }) {
   const categories = useCategories() ?? []
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<Shortcut | 'new' | null>(null)
@@ -17,6 +23,9 @@ export function QuickLog() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [now, setNow] = useState(() => new Date())
+  const [launch, setLaunch] = useState(() => quickLogOnLaunch())
+  const [details, setDetails] = useState<{ shortcutId: string; entry?: Entry }>()
+  const [busyTimer, setBusyTimer] = useState<string>()
   const data = useLiveQuery(async () => {
     try {
       const [shortcuts, entries] = await Promise.all([entryRepository.shortcuts(), entryRepository.list()])
@@ -46,14 +55,18 @@ export function QuickLog() {
     }
   }
 
+  function logged(shortcut: Shortcut, entry: Entry) {
+    setUndo((previous) => [...previous, entry])
+    setNow(new Date())
+    setMessage('Logged ' + shortcut.name)
+    if (shortcut.followUp) setDetails({ shortcutId: shortcut.id, entry })
+  }
+
   async function log(shortcut: Shortcut, input: ActionInput) {
     const timestamp = new Date()
     setError('')
     try {
-      const entry = await entryRepository.logShortcut(shortcut, input, timestamp)
-      setUndo((previous) => [...previous, entry])
-      setNow(new Date())
-      setMessage('Logged ' + shortcut.name)
+      logged(shortcut, await entryRepository.logShortcut(shortcut, input, timestamp))
       return true
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not log this observation.')
@@ -65,6 +78,28 @@ export function QuickLog() {
   const entries = data?.entries ?? []
   const today = format(now, 'yyyy-MM-dd')
   const latestUndo = undo.at(-1)
+  const timerMetric = resolveMetrics(entries, [], []).find(({ kind }) => kind === 'timer')
+  const todayDurations = new Map<string, number>()
+  for (const { entry, value } of observationsIn(timerMetric?.observations ?? [], { start: startOfDay(now), end: now })) {
+    todayDurations.set(entry.categoryId, (todayDurations.get(entry.categoryId) ?? 0) + value)
+  }
+
+  async function toggleTimer(shortcut: Shortcut, timestamp: number, timer?: ActiveTimer) {
+    if (busyTimer) return
+    setBusyTimer(shortcut.id)
+    setError('')
+    try {
+      if (timer) logged(shortcut, await entryRepository.finishTimer(timer.id, {}, undefined, timestamp, true))
+      else {
+        await entryRepository.startTimer(shortcut.categoryId, { title: shortcut.name, notes: '', shortcutId: shortcut.id }, timestamp)
+        setMessage('Started ' + shortcut.name)
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not update the timer.')
+    } finally {
+      setBusyTimer(undefined)
+    }
+  }
 
   return (
     <main className="content quick-log">
@@ -78,10 +113,13 @@ export function QuickLog() {
       {data === undefined && <p role="status">Loading shortcuts…</p>}
       {data === null && <p role="alert">Could not open local storage.</p>}
       {error && <p role="alert">{error}</p>}
+      {editing && <label className="shortcut-check"><input type="checkbox" checked={launch}
+        onChange={(event) => setLaunch(quickLogOnLaunch(event.target.checked))} />Open Quick Log on launch</label>}
       <div className="quick-feedback" aria-live="polite">
         {message}
         {latestUndo && <button className="today-button" onClick={() => void change(async () => {
           await entryRepository.remove(latestUndo.id)
+          if (details?.entry?.id === latestUndo.id) setDetails(undefined)
           setUndo((previous) => previous.filter(({ id }) => id !== latestUndo.id))
           setMessage('Undid ' + latestUndo.title)
         })}>Undo {latestUndo.title}</button>}
@@ -105,17 +143,27 @@ export function QuickLog() {
               const field = category?.fields?.find(({ id }) => id === shortcut.fieldId)
               const unit = field ? fieldUnit(field) ?? '' : shortcut.unit
               const action = Object.hasOwn(quickActions, shortcut.actionId) ? quickActions[shortcut.actionId] : undefined
-              const observations = entries.filter((entry) => entry.categoryId === shortcut.categoryId && Object.hasOwn(entry.values, shortcut.fieldId)
-                && (entry.units?.[shortcut.fieldId] ?? '') === unit)
+              const isTimer = action?.control === 'timer'
+              const timer = isTimer ? timers?.find(({ shortcutId }) => shortcutId === shortcut.id) : undefined
+              const observations = entries.filter((entry) => entry.categoryId === shortcut.categoryId &&
+                (isTimer ? entry.activityType === 'timer' && Object.hasOwn(entry.values, durationFieldId) :
+                  Object.hasOwn(entry.values, shortcut.fieldId) && (entry.units?.[shortcut.fieldId] ?? '') === unit))
               const last = observations.reduce<Entry | undefined>((latest, entry) => !latest || entry.timestamp > latest.timestamp ? entry : latest, undefined)
               const total = action?.total?.(shortcut, observations.filter((entry) => entry.date === today))
+              const lastValue = last?.values[shortcut.fieldId]
+              const lastScale = last && last.ratingScales?.[shortcut.fieldId]
+              const panel = details?.shortcutId === shortcut.id ? details : undefined
+              const detailFields = category?.fields?.filter(({ id, type }) => !panel?.entry ||
+                (id !== shortcut.fieldId && (isTimer || type === 'rating'))) ?? []
               return (
                 <article className="shortcut-card" data-compact={shortcut.compact} key={shortcut.id}>
                   <h3 style={{ color: shortcut.color }}>{shortcut.icon} {shortcut.name}</h3>
                   <small>{category?.path.join(' / ') ?? 'Unknown category'}</small>
                   {total !== undefined && <p><strong>{total}</strong> {unit} today {shortcut.target !== undefined && '/ ' + shortcut.target}</p>}
-                  {total === undefined && last && <p>Latest: {String(last.values[shortcut.fieldId])} {unit}</p>}
-                  {!shortcut.compact && last && <small>Last logged {formatDistance(last.timestamp, now, { addSuffix: true })}</small>}
+                  {isTimer && <p><strong>{formatDuration(todayDurations.get(shortcut.categoryId) ?? 0)}</strong> today</p>}
+                  {!isTimer && total === undefined && last && <p>Latest: {lastScale && typeof lastValue === 'number' ? ratingText(lastScale, lastValue) : String(lastValue)} {unit}</p>}
+                  {(shortcut.showRecency ?? !shortcut.compact) && last && <small>Last logged {formatDistance(last.endedAt ?? last.timestamp, now, { addSuffix: true })}</small>}
+                  {timer && <TimerClock timer={timer} />}
                   <div className="quick-controls">
                     {editing ? <>
                       <button className="today-button" onClick={() => setForm(shortcut)}>Configure</button>
@@ -124,8 +172,25 @@ export function QuickLog() {
                         {offset < 0 ? 'Move up' : 'Move down'}
                       </button>)}
                       <button className="today-button" onClick={() => void change(() => entryRepository.removeShortcut(shortcut.id))}>Remove shortcut</button>
-                    </> : <ActionControls shortcut={{ ...shortcut, unit }} onLog={(input) => log(shortcut, input)} />}
+                    </> : isTimer ? <>
+                      <button className="today-button" disabled={!timers || Boolean(busyTimer)}
+                        onClick={() => void toggleTimer(shortcut, Date.now(), timer)}>{timer ? 'Finish' : 'Start'}</button>
+                      {timer && <a className="today-button activity-link" href="#timer">Session details</a>}
+                      {!timer && last && <button className="today-button" onClick={() => setDetails({ shortcutId: shortcut.id, entry: last })}>Add details</button>}
+                    </> : action?.control === 'form' ?
+                      <button className="today-button" onClick={() => setDetails({ shortcutId: shortcut.id })}>Log</button> :
+                      <ActionControls shortcut={{ ...shortcut, unit }} field={field} onLog={(input) => log(shortcut, input)} />}
                   </div>
+                  {!editing && panel && <DetailsPanel key={panel.entry?.id ?? 'new'} fields={detailFields} entry={panel.entry}
+                    onClose={() => setDetails((current) => current === panel ? undefined : current)}
+                    onSave={async (values: Record<string, FieldValue>, notes) => {
+                      if (!panel.entry) {
+                        logged(shortcut, await entryRepository.logShortcut(shortcut, '', new Date(), values, notes))
+                        return
+                      }
+                      await entryRepository.updateEntryDetails(panel.entry.id, detailFields.map(({ id }) => id), values, notes)
+                      setMessage('Saved details for ' + shortcut.name)
+                    }} />}
                 </article>
               )
             })}
